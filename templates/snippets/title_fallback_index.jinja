@@ -1,0 +1,7 @@
+{# templates/snippets/title_fallback_index.jinja #}
+{# Dentro do loop de clientes (por ex.: for c in clients) #}
+{% set company = c.get('Company') or c.get('Company Name') or c.get('Customer Name') or c.get('Customer') %}
+<h3 class="card-title">
+  {{ company or ('Code ' ~ (c.get('C. Code') or c.get('Code') or c.get('id'))) }}
+</h3>
+{# Você pode envolver em <a href="/client/{{ c.get('id') }}">...</a> se já tiver link #}

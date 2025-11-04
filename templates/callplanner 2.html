@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Call Planner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .planner-table { width:100%; border-collapse:collapse; }
+    .planner-table th, .planner-table td { padding:8px 10px; border-bottom:1px solid #eee; text-align:left; }
+    .planner-table th { background:#fafafa; position:sticky; top:0; }
+    .status-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
+    .s-green { background:#2ecc71; }
+    .s-yellow { background:#f1c40f; }
+    .s-red { background:#e74c3c; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 style="margin:0;">📅 Call Planner</h1>
+      <a href="/" class="btn secondary">← Back</a>
+    </div>
+
+    <table class="planner-table" id="planner">
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Client</th>
+          <th>Salesman</th>
+          <th>Last Call</th>
+          <th>Next Call</th>
+        </tr>
+      </thead>
+      <tbody id="plannerBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    function statusFromNextCall(nextCallStr) {
+      if (!nextCallStr) return 'gray';
+      const d = new Date(nextCallStr);
+      if (isNaN(d)) {
+        // tenta dd/mm/yyyy
+        const p = String(nextCallStr).split('/');
+        if (p.length === 3) {
+          const [dd, mm, yyyy] = p.map(n => parseInt(n, 10));
+          const d2 = new Date(yyyy, mm-1, dd);
+          if (!isNaN(d2)) return _status(d2);
+        }
+        return 'gray';
+      }
+      return _status(d);
+    }
+    function _status(d) {
+      const today = new Date(); today.setHours(0,0,0,0);
+      const three = new Date(today); three.setDate(today.getDate()+3);
+      if (d < today) return 'red';
+      if (d <= three) return 'yellow';
+      return 'green';
+    }
+
+    async function loadPlanner() {
+      const r = await fetch('/api/callplanner');
+      const j = await r.json();
+      const tb = document.getElementById('plannerBody');
+      tb.innerHTML = '';
+      for (const it of j.items) {
+        const s = statusFromNextCall(it.next_call);
+        const dot = s === 'green' ? 's-green' : s === 'yellow' ? 's-yellow' : s === 'red' ? 's-red' : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="status-dot ${dot}"></span></td>
+          <td><a href="/client?id=${it.id}" target="_blank">${it.customer_name || ''}</a></td>
+          <td>${it.salesman || ''}</td>
+          <td>${it.last_call || ''}</td>
+          <td>${it.next_call || ''}</td>
+        `;
+        tb.appendChild(tr);
+      }
+    }
+    loadPlanner();
+  </script>
+</body>
+</html>

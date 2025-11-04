@@ -1,0 +1,84 @@
+<!-- PATCH: English UI with highlighted labels + emphasized Company Name -->
+<script>
+// --- begin patch ---
+(function(){
+  // If the page already has our script functions, skip (to avoid duplicates)
+  if (window.__cardPatchApplied) return;
+  window.__cardPatchApplied = true;
+
+  // Hook to wait for load() function injected earlier
+  const origLoad = window.load;
+  if (!origLoad) {
+    // If our load() isn't in the global scope due to bundling,
+    // we can't safely patch. Nothing to do.
+    return;
+  }
+
+  // Replace helper functions in index page
+  window.safe = function(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  window.kvC = function(label, value, cls){
+    return `<div class="kv ${cls||''}"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`;
+  };
+
+  // Monkey-patch the rendering inside load()
+  window.load = async function(){
+    const grid = document.getElementById('grid');
+    const count = document.getElementById('count');
+
+    grid.innerHTML = '';
+    count.textContent = 'Loading...';
+
+    // Rebuild URL from current controls (reusing existing buildUrl)
+    const url = window.buildUrl ? window.buildUrl() : '/api/clients';
+    const res = await fetch(url);
+    const data = await res.json();
+    count.textContent = 'Visible customers: ' + data.count;
+
+    function hasToken(value, token){
+      const v = (value || '').toString().toLowerCase().replace(/[\s\-_]/g,'');
+      return v.includes(token);
+    }
+    function statusBadges(lastCall, nextCall){
+      const badges = [];
+      if (hasToken(lastCall,'closed') || hasToken(nextCall,'closed')) {
+        badges.push('<span class="badge status status-closed">Closed</span>');
+      }
+      if (hasToken(lastCall,'mailchimp') || hasToken(nextCall,'mailchimp')) {
+        badges.push('<span class="badge status status-mailchimp">Mailchimp</span>');
+      }
+      return badges.join('');
+    }
+
+    for (const c of data.items){
+      const company = c['Customer Name'] || '';
+      const contact = c['Name of Contact'] || '';
+      const cityState = `${c['City'] || ''}${c['State'] ? ', ' + c['State'] : ''}`;
+      const email = c['Email'] || '';
+      const phone = c['Phone'] || '';
+      const rep = c['Salesman'] || '';
+      const lastCall = c['Last Call'] || '';
+      const nextCall = c['Next Call'] || '';
+
+      const card = document.createElement('a');
+      card.className = 'card cardlink';
+      card.href = '/client/' + c.id;
+
+      card.innerHTML = `
+        <div class="card-top"><div class="statuses">${statusBadges(lastCall, nextCall)}</div></div>
+        <div class="kvlist">
+          ${kvC('Company Name', company, 'kv-company')}
+          ${kvC('Contact Name', contact)}
+          ${kvC('Location', cityState)}
+          ${kvC('Phone', phone)}
+          ${kvC('Email', email)}
+          ${kvC('Sales Rep', rep)}
+          ${kvC('Last Call', lastCall)}
+          ${kvC('Next Call', nextCall)}
+        </div>
+      `;
+      grid.appendChild(card);
+    }
+  };
+})();
+// --- end patch ---
+</script>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Call Planner</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8f9fa; }
+    .status-overdue { background-color: #dc3545; color: white; padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; text-transform: capitalize; }
+    .status-due_soon { background-color: #ffc107; color: #212529; padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; text-transform: capitalize; }
+    .status-on_time { background-color: #28a745; color: white; padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; text-transform: capitalize; }
+    .status-inactive { background-color: #6c757d; color: white; padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; text-transform: capitalize; }
+    .table-hover tbody tr:hover { background-color: #eef2f7; }
+    .filter-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+    .client-link { text-decoration: none; color: #0d6efd; }
+    .client-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container mt-4">
+    <div class="filter-bar">
+      <a href="/" class="btn btn-secondary">&larr; Back</a>
+      <div class="d-flex align-items-center">
+        <label class="me-2 fw-bold">Show next:</label>
+        <select id="daysFilter" class="form-select">
+          <option value="3">3 days</option>
+          <option value="7" selected>7 days</option>
+          <option value="14">14 days</option>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="all">All</option>
+        </select>
+      </div>
+    </div>
+
+    <h4 class="text-center mb-4">Call Planner</h4>
+
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Status</th>
+          <th>Client</th>
+          <th>Salesman</th>
+          <th>Last Call</th>
+          <th>Next Call</th>
+        </tr>
+      </thead>
+      <tbody id="planner-body"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function loadPlanner(days = 7) {
+      const response = await fetch('/api/callplanner');
+      const data = await response.json();
+      const tbody = document.getElementById('planner-body');
+      tbody.innerHTML = '';
+
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No call data found.</td></tr>`;
+        return;
+      }
+
+      const today = new Date();
+      const limit = days === 'all' ? null : new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
+
+      for (const c of data.items) {
+        const nextCall = c.next_call ? new Date(c.next_call) : null;
+        let status = 'inactive';
+        if (nextCall) {
+          if (nextCall < today) status = 'overdue';
+          else if (!limit || nextCall <= limit) status = 'due_soon';
+          else status = 'on_time';
+        }
+
+        if (limit && nextCall && nextCall > limit) continue;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="status-${status}">${status.replace('_', ' ')}</span></td>
+          <td><a class="client-link" href="/client/${c.id}" target="_blank">${c.customer_name || '(Unnamed)'}</a></td>
+          <td>${c.salesman || '-'}</td>
+          <td>${c.last_call || '-'}</td>
+          <td>${c.next_call || '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      if (!tbody.innerHTML.trim()) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No clients match the filter.</td></tr>`;
+      }
+    }
+
+    document.getElementById('daysFilter').addEventListener('change', (e) => {
+      const value = e.target.value === 'all' ? 'all' : parseInt(e.target.value);
+      loadPlanner(value);
+    });
+
+    // Initial load
+    loadPlanner(7);
+  </script>
+</body>
+</html>

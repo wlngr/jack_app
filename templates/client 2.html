@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Client Details</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <a href="/" class="btn secondary">← Back</a>
+      <h1 style="margin:0 12px;">Client Details</h1>
+    </div>
+
+    <div class="card" id="clientCard">
+      <div class="kvlist" id="clientKv"></div>
+    </div>
+
+    <!-- Call Dates -->
+    <div class="card" style="margin-top:12px;">
+      <h3 style="margin-top:0;">Call Dates</h3>
+      <form id="callDatesForm" action="/api/update_call_dates" method="post">
+        <input type="hidden" name="client_id" id="cd_client_id" value="">
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <label>
+            <div>Last Call</div>
+            <input type="date" name="last_call" id="cd_last_call">
+          </label>
+          <label>
+            <div>Next Call</div>
+            <input type="date" name="next_call" id="cd_next_call">
+          </label>
+          <div style="align-self:flex-end;">
+            <button type="submit" class="btn">Save Dates</button>
+          </div>
+        </div>
+        <div id="cd_msg" style="margin-top:8px; font-size:12px;"></div>
+      </form>
+    </div>
+
+    <!-- Notes -->
+    <div class="card">
+      <h3 style="margin-top:0;">Notes</h3>
+      <div id="notesList" class="notes-list"></div>
+
+      <form id="noteForm" class="note-form" method="post" action="/api/notes">
+        <input type="hidden" name="client_id" id="clientIdHidden" value="">
+        <textarea name="content" rows="3" placeholder="Add a new note..." required></textarea>
+        <button type="submit" class="btn">Add Note</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function safe(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function kv(label, value){ return `<div class="kv"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`; }
+
+    function toInputDate(str) {
+      if (!str) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0,10);
+      const p = str.split('/');
+      if (p.length === 3) {
+        const [dd, mm, yyyy] = p.map(x => parseInt(x, 10));
+        if (yyyy && mm && dd) return `${yyyy}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+      }
+      const d = new Date(str);
+      if (!isNaN(d)) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth()+1).padStart(2,'0');
+        const day = String(d.getDate()).padStart(2,'0');
+        return `${y}-${m}-${day}`;
+      }
+      return '';
+    }
+
+    async function loadClient(id){
+      const r = await fetch(`/api/client/${id}`);
+      if (!r.ok){ document.getElementById('clientKv').innerHTML = '<em>Client not found</em>'; return; }
+      const c = await r.json();
+
+      const kvs = [
+        kv('Company Name', c['Customer Name']),
+        kv('Contact Name', c['Name of Contact']),
+        kv('Phone', c['Phone']),
+        kv('Email', c['Email']),
+        kv('Location', `${c['City']||''}${c['State']? ', ' + c['State'] : ''}`),
+        kv('Sales Rep', c['Salesman']),
+        kv('Next Call', c['Next Call']),
+        kv('Last Call', c['Last Call']),
+        kv('Yearly Volume', c['Yearly Volume']),
+        kv('Time Zone', c['Time Zone']),
+        kv('Country', c['country']),
+        kv('Notes', c['obs'])
+      ].join('');
+
+      document.getElementById('clientKv').innerHTML = kvs;
+      document.getElementById('clientIdHidden').value = c.id || '';
+      document.getElementById('cd_client_id').value = c.id || '';
+
+      // Preenche inputs de data
+      document.getElementById('cd_last_call').value = toInputDate(c['Last Call']);
+      document.getElementById('cd_next_call').value = toInputDate(c['Next Call']);
+    }
+
+    async function loadNotes(id){
+      const r = await fetch(`/api/notes?client_id=${id}`);
+      const j = await r.json();
+      const list = document.getElementById('notesList');
+      if (!j.items || j.items.length === 0){
+        list.innerHTML = '<p class="no-notes">No notes yet.</p>';
+        return;
+      }
+      list.innerHTML = j.items.map(n => {
+        const created = n.created_at ? `<div class='note-date'>${safe(n.created_at)}</div>` : '';
+        return `<div class="note-card">${created}${safe(n.content || n.note_text || '')}</div>`;
+      }).join('');
+    }
+
+    (function init(){
+      const path = location.pathname.split('/');
+      const id = path[path.length - 1];
+      loadClient(id);
+      loadNotes(id);
+
+      document.getElementById('noteForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const fd = new FormData(form);
+        const r = await fetch(form.action, { method:'POST', body: fd });
+        if (r.ok){ form.reset(); loadNotes(id); }
+      });
+
+      document.getElementById('callDatesForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const fd = new FormData(form);
+        const r = await fetch(form.action, { method:'POST', body: fd });
+        const msg = document.getElementById('cd_msg');
+        if (r.ok) {
+          msg.style.color = '#2ecc71';
+          msg.textContent = 'Dates saved successfully.';
+        } else {
+          msg.style.color = '#e74c3c';
+          msg.textContent = 'Failed to save dates.';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

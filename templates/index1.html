@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Manager 2.0 — Customers</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Sales Manager 2.0</h1>
+      <div class="count" id="count">Loading...</div>
+    </div>
+
+    <div class="filters">
+      <input type="text" id="search" placeholder="Search by company / city">
+      <select id="state">
+        <option value="">All states</option>
+        <option>AL</option><option>AK</option><option>AZ</option><option>AR</option>
+        <option>CA</option><option>CO</option><option>CT</option><option>DE</option>
+        <option>FL</option><option>GA</option><option>HI</option><option>ID</option>
+        <option>IL</option><option>IN</option><option>IA</option><option>KS</option>
+        <option>KY</option><option>LA</option><option>ME</option><option>MD</option>
+        <option>MA</option><option>MI</option><option>MN</option><option>MS</option>
+        <option>MO</option><option>MT</option><option>NE</option><option>NV</option>
+        <option>NH</option><option>NJ</option><option>NM</option><option>NY</option>
+        <option>NC</option><option>ND</option><option>OH</option><option>OK</option>
+        <option>OR</option><option>PA</option><option>RI</option><option>SC</option>
+        <option>SD</option><option>TN</option><option>TX</option><option>UT</option>
+        <option>VT</option><option>VA</option><option>WA</option><option>WV</option>
+        <option>WI</option><option>WY</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="cbOnlyCustomers"> Only Customers</label>
+      <label class="chk"><input type="checkbox" id="cbMailchimp"> Hide Mailchimp</label>
+      <label class="chk"><input type="checkbox" id="cbClosed"> Hide Closed</label>
+      <label class="chk"><input type="checkbox" id="cbInactive"> Hide Inactive</label>
+      <label class="chk"><input type="checkbox" id="cbDuplicate"> Hide Duplicate</label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0 0 0;">
+      <input type="text" id="excludeKeywords" placeholder="Hide by keywords (e.g., inactive,duplicate,do not call)">
+    </div>
+
+    <div style="display:flex; gap:8px; margin:8px 0;">
+      <button id="btnApply">Apply</button>
+      <button id="btnClear" class="secondary">Clear</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="footer">
+      Jack Wood Sticks — filters v4.4
+      <div class="credit">
+        Built by <strong>Eduardo Wolinger</strong> —
+        <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FILTERS_KEY = 'jack_filters_v2';
+
+    function safe(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function hasToken(value, token){
+      const v = (value || '').toString().toLowerCase().replace(/[\s\-_]/g,'');
+      return v.includes(token);
+    }
+    function isYes(v){
+      if (v === null || v === undefined) return false;
+      const s = String(v).trim().toLowerCase();
+      return ['1','true','yes','y','sim','customer','cliente'].includes(s);
+    }
+    function statusBadges(c){
+      const lastCall = c['Last Call'] || '';
+      const nextCall = c['Next Call'] || '';
+      const badges = [];
+      if (isYes(c['Is Customer'])){
+        badges.push('<span class="badge status status-customer">Customer</span>');
+      }
+      if (hasToken(lastCall,'closed') || hasToken(nextCall,'closed')) {
+        badges.push('<span class="badge status status-closed">Closed</span>');
+      }
+      if (hasToken(lastCall,'mailchimp') || hasToken(nextCall,'mailchimp')) {
+        badges.push('<span class="badge status status-mailchimp">Mailchimp</span>');
+      }
+      return badges.join('');
+    }
+    function kv(label, value, cls){
+      return `<div class="kv ${cls||''}"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`;
+    }
+
+    const grid = document.getElementById('grid');
+    const count = document.getElementById('count');
+    const search = document.getElementById('search');
+    const stateSel = document.getElementById('state');
+    const cbOnlyCustomers = document.getElementById('cbOnlyCustomers');
+    const cbMailchimp = document.getElementById('cbMailchimp');
+    const cbClosed = document.getElementById('cbClosed');
+    const cbInactive = document.getElementById('cbInactive');
+    const cbDuplicate = document.getElementById('cbDuplicate');
+    const excludeKeywords = document.getElementById('excludeKeywords');
+    const btnApply = document.getElementById('btnApply');
+    const btnClear = document.getElementById('btnClear');
+
+    function readFiltersFromControls(){
+      return {
+        search: search.value.trim(),
+        state: stateSel.value.trim(),
+        only_customers: cbOnlyCustomers.checked,
+        exclude_mailchimp: cbMailchimp.checked,
+        exclude_closed: cbClosed.checked,
+        exclude_inactive: cbInactive.checked,
+        exclude_duplicate: cbDuplicate.checked,
+        exclude_keywords: excludeKeywords.value.trim()
+      };
+    }
+    function applyFiltersToControls(f){
+      search.value = f.search || '';
+      stateSel.value = f.state || '';
+      cbOnlyCustomers.checked = !!f.only_customers;
+      cbMailchimp.checked = !!f.exclude_mailchimp;
+      cbClosed.checked = !!f.exclude_closed;
+      cbInactive.checked = !!f.exclude_inactive;
+      cbDuplicate.checked = !!f.exclude_duplicate;
+      excludeKeywords.value = f.exclude_keywords || '';
+    }
+    function filtersToParams(f){
+      const p = new URLSearchParams();
+      if (f.search) p.set('search', f.search);
+      if (f.state) p.set('state', f.state);
+      if (f.only_customers) p.set('only_customers', 'true');
+      if (f.exclude_mailchimp) p.set('exclude_mailchimp', 'true');
+      if (f.exclude_closed) p.set('exclude_closed', 'true');
+      if (f.exclude_inactive) p.set('exclude_inactive', 'true');
+      if (f.exclude_duplicate) p.set('exclude_duplicate', 'true');
+      if (f.exclude_keywords) p.set('exclude_keywords', f.exclude_keywords);
+      return p;
+    }
+    function paramsToFilters(params){
+      return {
+        search: params.get('search') || '',
+        state: params.get('state') || '',
+        only_customers: params.get('only_customers') === 'true',
+        exclude_mailchimp: params.get('exclude_mailchimp') === 'true',
+        exclude_closed: params.get('exclude_closed') === 'true',
+        exclude_inactive: params.get('exclude_inactive') === 'true',
+        exclude_duplicate: params.get('exclude_duplicate') === 'true',
+        exclude_keywords: params.get('exclude_keywords') || ''
+      };
+    }
+    function saveFilters(f){
+      try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f)); } catch(e){}
+      const qs = filtersToParams(f).toString();
+      const url = qs ? ('?' + qs) : location.pathname;
+      history.replaceState({}, '', url);
+    }
+    function loadFilters(){
+      const urlParams = new URLSearchParams(location.search);
+      if ([...urlParams.keys()].length > 0){
+        return paramsToFilters(urlParams);
+      }
+      try {
+        const raw = localStorage.getItem(FILTERS_KEY);
+        if (raw){ return JSON.parse(raw); }
+      } catch(e){}
+      return {search:'',state:'',only_customers:false,exclude_mailchimp:false,exclude_closed:false,exclude_inactive:false,exclude_duplicate:false,exclude_keywords:''};
+    }
+
+    function buildUrl(){
+      const f = readFiltersFromControls();
+      const params = filtersToParams(f);
+      const qs = params.toString();
+      return '/api/clients' + (qs ? ('?' + qs) : '');
+    }
+
+    async function load(){
+      grid.innerHTML = '';
+      count.textContent = 'Loading...';
+      const url = buildUrl();
+      const res = await fetch(url);
+      const data = await res.json();
+      count.textContent = 'Visible customers: ' + data.count;
+
+      for (const c of data.items){
+        const company = c['Customer Name'] || '';
+        const contact = c['Name of Contact'] || '';
+        const cityState = `${c['City'] || ''}${c['State'] ? ', ' + c['State'] : ''}`;
+        const email = c['Email'] || '';
+        const phone = c['Phone'] || '';
+        const rep = c['Salesman'] || '';
+        const lastCall = c['Last Call'] || '';
+        const nextCall = c['Next Call'] || '';
+
+        const card = document.createElement('a');
+        card.className = 'card cardlink';
+        const params = new URLSearchParams(location.search);
+const keep = ['search','state','only_customers','exclude_mailchimp','exclude_closed','exclude_inactive'];
+const safeParams = new URLSearchParams();
+for (const k of keep) { if (params.has(k)) safeParams.set(k, params.get(k)); }
+const suffix = safeParams.toString() ? '?' + safeParams.toString() : '';
+card.href = '/client/' + encodeURIComponent(c.id) + suffix;
+
+        card.innerHTML = `
+          <div class="card-top"><div class="statuses">${statusBadges(c)}</div></div>
+          <div class="kvlist">
+            ${kv('Company Name', company, 'kv-company')}
+            ${kv('Contact Name', contact)}
+            ${kv('Location', cityState)}
+            ${kv('Phone', phone)}
+            ${kv('Email', email)}
+            ${kv('Sales Rep', rep)}
+            ${kv('Last Call', lastCall)}
+            ${kv('Next Call', nextCall)}
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    const initialFilters = loadFilters();
+    applyFiltersToControls(initialFilters);
+    saveFilters(initialFilters);
+    load();
+
+    btnApply.addEventListener('click', () => { saveFilters(readFiltersFromControls()); load(); });
+    btnClear.addEventListener('click', () => {
+      const empty = {search:'',state:'',only_customers:false,exclude_mailchimp:false,exclude_closed:false,exclude_inactive:false,exclude_duplicate:false,exclude_keywords:''};
+      applyFiltersToControls(empty);
+      saveFilters(empty);
+      load();
+    });
+
+    [search, stateSel, cbOnlyCustomers, cbMailchimp, cbClosed, cbInactive, cbDuplicate, excludeKeywords].forEach(el => {
+      el.addEventListener('change', () => saveFilters(readFiltersFromControls()));
+    });
+  </script>
+
+<script>
+  // Sanitize any malformed client links like "/client/3957http%3A//..."
+  (function() {
+    const links = document.querySelectorAll('a.cardlink[href^="/client/"]');
+    for (const a of links) {
+      const href = a.getAttribute('href') || '';
+      if (/http%3A|https%3A|http:|https:/.test(href)) {
+        const m = href.match(/^\/client\/(\d+)/);
+        if (m) {
+          a.setAttribute('href', '/client/' + encodeURIComponent(m[1]));
+        }
+      }
+    }
+  })();
+</script>
+
+
+
+</body>
+</html>

@@ -1,0 +1,8 @@
+<h1>📞 Call Planner</h1>
+<div>
+{% for client in clients %}
+  <div class="{{ client['status_color'] }}">
+    <a href="/client/{{ client['id'] }}">{{ client['Customer Name'] }}</a> - {{ client['Next Call'] }}
+  </div>
+{% endfor %}
+</div>

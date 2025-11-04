@@ -1,0 +1,6 @@
+{# templates/snippets/title_fallback_client.jinja #}
+{# Na página de cliente, use 'client' em vez de 'c' #}
+{% set company = client.get('Company') or client.get('Company Name') or client.get('Customer Name') or client.get('Customer') %}
+<h2 class="page-title">
+  {{ company or ('Code ' ~ (client.get('C. Code') or client.get('Code') or client.get('id'))) }}
+</h2>

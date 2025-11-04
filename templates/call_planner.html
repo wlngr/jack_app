@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Call Planner</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+  <a href="/">← Back</a>
+  <h2>Call Planner</h2>
+  <div id="upcoming"></div>
+  <div id="overdue"></div>
+<script>
+async function load(){
+  const u = await (await fetch('/api/planner/upcoming')).json();
+  const o = await (await fetch('/api/planner/overdue')).json();
+  document.getElementById('upcoming').innerHTML = `<h3>Upcoming (${u.count})</h3>` + u.upcoming.map(x=>`<div>${x.customer_name} — ${x.next_call||''}</div>`).join('');
+  document.getElementById('overdue').innerHTML = `<h3>Overdue (${o.count})</h3>` + o.overdue.map(x=>`<div>${x.customer_name} — ${x.next_call||''}</div>`).join('');
+}
+load();
+</script>
+</body></html>

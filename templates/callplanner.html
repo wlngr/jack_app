@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Call Planner</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { background-color: #f8f9fa; }
+    h4 { font-weight: 600; }
+    .dashboard { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 1.5rem; }
+    .dash-box {
+      flex: 1 1 180px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      padding: 1rem;
+      text-align: center;
+    }
+    .dash-box h5 { font-size: 0.9rem; margin: 0; color: #6c757d; }
+    .dash-box span { font-size: 1.6rem; font-weight: 700; }
+    .overdue { color: #dc3545; }
+    .due-soon { color: #ffc107; }
+    .on-time { color: #28a745; }
+    .no-date { color: #6c757d; }
+    .card { border-radius: 10px; box-shadow: 0 1px 5px rgba(0,0,0,0.08); margin-bottom: 1rem; }
+    .card.overdue { border-left: 6px solid #dc3545; }
+    .card.due-soon { border-left: 6px solid #ffc107; }
+    .card.on-time { border-left: 6px solid #28a745; }
+    .card.no-date { border-left: 6px solid #6c757d; }
+    .card:hover { transform: scale(1.01); transition: 0.2s; }
+    .filters { display: flex; gap: 1rem; justify-content: center; margin-bottom: 1.2rem; flex-wrap: wrap; }
+    .filters select, .filters input { min-width: 160px; }
+    .section-title { font-weight: 600; margin: 1rem 0 0.5rem; }
+    .client-link { text-decoration: none; color: #0d6efd; }
+    .client-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
+      <a href="/" class="btn btn-secondary mb-2">&larr; Back</a>
+      <h4 class="text-center flex-grow-1">📞 Call Planner</h4>
+      <button id="exportExcel" class="btn btn-success mb-2">📤 Export to Excel</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="dashboard" id="dashboard">
+      <div class="dash-box"><h5>Overdue</h5><span class="overdue" id="count-overdue">0</span></div>
+      <div class="dash-box"><h5>Next 7 days</h5><span class="due-soon" id="count-due">0</span></div>
+      <div class="dash-box"><h5>On Time</h5><span class="on-time" id="count-on">0</span></div>
+      <div class="dash-box"><h5>No Date</h5><span class="no-date" id="count-none">0</span></div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="filters">
+      <select id="filterDays" class="form-select">
+        <option value="all" selected>All</option>
+        <option value="7">Next 7 days</option>
+        <option value="14">Next 14 days</option>
+        <option value="30">Next 30 days</option>
+      </select>
+      <select id="filterStatus" class="form-select">
+        <option value="all">All statuses</option>
+        <option value="overdue">Overdue</option>
+        <option value="due-soon">Due Soon</option>
+        <option value="on-time">On Time</option>
+        <option value="no-date">No Date</option>
+      </select>
+      <select id="filterSalesman" class="form-select">
+        <option value="all">All salesmen</option>
+      </select>
+
+      <!-- Custom Date Range -->
+      <input type="date" id="dateFrom" class="form-control" title="From date">
+      <input type="date" id="dateTo" class="form-control" title="To date">
+      <button id="clearDates" class="btn btn-outline-secondary">Clear</button>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="planner"></div>
+  </div>
+
+  <script>
+    const dashboard = {
+      overdue: document.getElementById('count-overdue'),
+      due: document.getElementById('count-due'),
+      on: document.getElementById('count-on'),
+      none: document.getElementById('count-none')
+    };
+    const plannerDiv = document.getElementById('planner');
+    const salesmanFilter = document.getElementById('filterSalesman');
+    let allItems = [];
+
+    function parseDate(raw) {
+      if (!raw) return null;
+      const s = raw.trim().replace(" ", "T");
+      const d = new Date(s);
+      return isNaN(d) ? null : d;
+    }
+
+    function classify(nextCall) {
+      const today = new Date();
+      if (!nextCall) return "no-date";
+      if (nextCall < today) return "overdue";
+      const diff = (nextCall - today) / (1000 * 60 * 60 * 24);
+      if (diff <= 7) return "due-soon";
+      return "on-time";
+    }
+
+    async function loadPlanner() {
+      const res = await fetch('/api/callplanner');
+      const data = await res.json();
+      allItems = data.items || [];
+
+      // Get salesman list dynamically
+      const uniqueSalesmen = [...new Set(allItems.map(c => c.salesman).filter(Boolean))];
+      salesmanFilter.innerHTML = '<option value="all">All salesmen</option>' + 
+        uniqueSalesmen.map(s => `<option value="${s}">${s}</option>`).join('');
+
+      renderPlanner(allItems);
+    }
+
+    function renderPlanner(items) {
+      const days = document.getElementById('filterDays').value;
+      const status = document.getElementById('filterStatus').value;
+      const salesman = document.getElementById('filterSalesman').value;
+      const dateFrom = document.getElementById('dateFrom').value ? new Date(document.getElementById('dateFrom').value) : null;
+      const dateTo = document.getElementById('dateTo').value ? new Date(document.getElementById('dateTo').value + "T23:59:59") : null;
+
+      const today = new Date();
+      const limit = (days === "all") ? null : new Date(today.getTime() + Number(days)*86400000);
+
+      // Reset counters
+      let counts = { overdue:0, "due-soon":0, "on-time":0, "no-date":0 };
+
+      // Classify and filter
+      const filtered = items.map(c => {
+        const next = parseDate(c.next_call);
+        const st = classify(next);
+        counts[st]++;
+        return { ...c, next, status: st };
+      }).filter(c => {
+        if (status !== "all" && c.status !== status) return false;
+        if (salesman !== "all" && c.salesman !== salesman) return false;
+        if (limit && c.next && c.next > limit) return false;
+        if (dateFrom && (!c.next || c.next < dateFrom)) return false;
+        if (dateTo && (!c.next || c.next > dateTo)) return false;
+        return true;
+      });
+
+      // Update dashboard
+      dashboard.overdue.textContent = counts.overdue;
+      dashboard.due.textContent = counts["due-soon"];
+      dashboard.on.textContent = counts["on-time"];
+      dashboard.none.textContent = counts["no-date"];
+
+      // Group by status
+      const groups = { "overdue":[],"due-soon":[],"on-time":[],"no-date":[] };
+      for (const c of filtered) groups[c.status].push(c);
+
+      // Render
+      plannerDiv.innerHTML = "";
+      for (const [group, list] of Object.entries(groups)) {
+        if (list.length === 0) continue;
+        const title = {
+          "overdue":"🔴 Overdue",
+          "due-soon":"🟡 Due Soon",
+          "on-time":"🟢 On Time",
+          "no-date":"⚪ No Date"
+        }[group];
+        plannerDiv.innerHTML += `<h5 class="section-title">${title} (${list.length})</h5>`;
+        list.sort((a,b)=>a.next - b.next);
+        for (const c of list) {
+          plannerDiv.innerHTML += `
+            <div class="card ${group}">
+              <div class="card-body">
+                <h6 class="mb-1"><a href="/client/${c.id}" class="client-link" target="_blank">${c.customer_name || '(Unnamed)'}</a></h6>
+                <div><strong>Salesman:</strong> ${c.salesman || '-'}</div>
+                <div><strong>Next Call:</strong> ${c.next_call || '-'}</div>
+                <div><strong>Last Call:</strong> ${c.last_call || '-'}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      if (!plannerDiv.innerHTML.trim()) {
+        plannerDiv.innerHTML = `<p class="text-center text-muted mt-4">No clients match the selected filters.</p>`;
+      }
+
+      // Store filtered list for export
+      window.filteredData = filtered;
+    }
+
+    // Export to Excel
+    document.getElementById("exportExcel").addEventListener("click", () => {
+      if (!window.filteredData || window.filteredData.length === 0) {
+        alert("No data to export!");
+        return;
+      }
+      const dataToExport = window.filteredData.map(c => ({
+        Client: c.customer_name || '',
+        Salesman: c.salesman || '',
+        'Last Call': c.last_call || '',
+        'Next Call': c.next_call || '',
+        Status: c.status
+      }));
+      const ws = XLSX.utils.json_to_sheet(dataToExport);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Call Planner");
+      const now = new Date().toISOString().slice(0,10);
+      XLSX.writeFile(wb, `CallPlanner_${now}.xlsx`);
+    });
+
+    // Clear custom dates
+    document.getElementById("clearDates").addEventListener("click", () => {
+      document.getElementById("dateFrom").value = "";
+      document.getElementById("dateTo").value = "";
+      loadPlanner();
+    });
+
+    document.querySelectorAll('.filters select, .filters input').forEach(el =>
+      el.addEventListener('change', () => loadPlanner())
+    );
+
+    loadPlanner();
+  </script>
+</body>
+</html>

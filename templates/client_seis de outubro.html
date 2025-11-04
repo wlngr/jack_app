@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales Manager 2.0 — Customer Details</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .chip-customer{display:inline-block;background:#10b981;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;margin-left:8px;}
+    .btn-small{font-size:12px;padding:6px 10px;border-radius:999px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a id="backLink" href="/index" class="chip">← Back to list</a>
+    <h1 id="pageTitle" style="margin-top:12px;">Customer</h1>
+    <div id="subtitle" class="subtitle"></div>
+    <div style="margin:6px 0 8px 0;">
+      <button id="btnToggleCustomer" class="secondary btn-small">Mark as Customer</button>
+    </div>
+
+    <div style="display:flex; gap:8px; margin:6px 0 12px 0;">
+      <button id="btnEdit" class="secondary">Edit</button>
+      <button id="btnSave" style="display:none;">Save changes</button>
+      <button id="btnCancel" class="secondary" style="display:none;">Cancel</button>
+    </div>
+
+    <div class="detail">
+      <div class="section">
+        <h2>Information</h2>
+        <div id="fields"></div>
+      </div>
+      <div class="section">
+        <h2>Notes</h2>
+        <div class="new-note">
+          <textarea id="newNote" placeholder="Add a new note..."></textarea>
+          <button id="btnAdd">Save note</button>
+        </div>
+        <div class="notes" id="notes"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Jack Wood Sticks — customer details
+      <div class="credit">
+        Built by <strong>Eduardo Wolinger</strong> —
+        <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const clientId = parseInt(new URL(location.href).pathname.split('/').pop(), 10);
+    const fieldsDiv = document.getElementById('fields');
+    const notesDiv = document.getElementById('notes');
+    const newNote = document.getElementById('newNote');
+    const btnAdd = document.getElementById('btnAdd');
+    const btnEdit = document.getElementById('btnEdit');
+    const btnSave = document.getElementById('btnSave');
+    const btnCancel = document.getElementById('btnCancel');
+    const pageTitle = document.getElementById('pageTitle');
+    const subtitle = document.getElementById('subtitle');
+    const btnToggleCustomer = document.getElementById('btnToggleCustomer');
+
+    // Preserve filters in Back link (v2 with only_customers)
+    const back = document.getElementById('backLink');
+    const qs = location.search || (function(){
+      try{
+        const raw = localStorage.getItem('jack_filters_v2');
+        if (!raw) return '';
+        const f = JSON.parse(raw);
+        const p = new URLSearchParams();
+        if (f.search) p.set('search', f.search);
+        if (f.state) p.set('state', f.state);
+        if (f.only_customers) p.set('only_customers', 'true');
+        if (f.exclude_mailchimp) p.set('exclude_mailchimp', 'true');
+        if (f.exclude_closed) p.set('exclude_closed', 'true');
+        if (f.exclude_inactive) p.set('exclude_inactive', 'true');
+        if (f.exclude_duplicate) p.set('exclude_duplicate', 'true');
+        if (f.exclude_keywords) p.set('exclude_keywords', f.exclude_keywords);
+        const s = p.toString();
+        return s ? ('?' + s) : '';
+      }catch(e){ return ''; }
+    })();
+    back.href = '/index' + qs;
+
+    function field(label, value, key){
+      const v = value ?? '';
+      return `<div class="field" data-key="${key||''}">
+        <div class="label">${label}</div>
+        <div class="value" data-mode="view">${v}</div>
+      </div>`;
+    }
+    function inputFor(label, key, value){
+      const v = value ?? '';
+      const type = (key === 'email') ? 'email' : 'text';
+      return `<div class="field" data-key="${key}">
+        <div class="label">${label}</div>
+        <div class="editor"><input type="${type}" value="${v.toString().replace(/"/g,'&quot;')}" /></div>
+      </div>`;
+    }
+
+    let currentData = null;
+    function isYes(v){
+      if (v === null || v === undefined) return false;
+      const s = String(v).trim().toLowerCase();
+      return ['1','true','yes','y','sim','customer','cliente'].includes(s);
+    }
+
+    async function loadClient(){
+      const res = await fetch('/api/client/' + clientId);
+      if (!res.ok){
+        fieldsDiv.innerHTML = '<div class="meta">Customer not found.</div>';
+        pageTitle.textContent = 'Customer';
+        subtitle.textContent = '';
+        btnToggleCustomer.style.display = 'none';
+        return;
+      }
+      const c = await res.json();
+      currentData = c;
+
+      const company = c['Customer Name'] || 'Customer';
+      const code = c['C. Code'] || '';
+
+      pageTitle.textContent = company;
+      subtitle.textContent = code ? ('C. Code: ' + code) : '';
+      document.title = company + ' — Details';
+
+      // Update toggle state & badge
+      updateCustomerUI(isYes(c['Is Customer']));
+
+      fieldsDiv.innerHTML =
+        field('C. Code', c['C. Code'], 'ccode') +
+        field('Customer Name', c['Customer Name'], 'customer_name') +
+        field('Contact Name', c['Name of Contact'], 'contact_name') +
+        field('Email', c['Email'], 'email') +
+        field('Phone', c['Phone'], 'phone') +
+        field('City', c['City'], 'city') +
+        field('State', c['State'], 'state') +
+        field('Country', c['country'], 'country') +
+        field('Sales Rep', c['Salesman'], 'salesman') +
+        field('Time Zone', c['Time Zone'], 'timezone') +
+        field('Yearly Volume', c['Yearly Volume'], 'yearly_volume') +
+        field('Last Call', c['Last Call'], 'last_call') +
+        field('Next Call', c['Next Call'], 'next_call') +
+        field('Obs', c['obs'], 'obs');
+    }
+
+    function ensureCustomerChip(){
+      let chip = pageTitle.querySelector('.chip-customer');
+      if (!chip){
+        chip = document.createElement('span');
+        chip.className = 'chip-customer';
+        chip.textContent = 'Customer';
+        pageTitle.appendChild(chip);
+      }
+      return chip;
+    }
+
+    function updateCustomerUI(isCustomer){
+      // Button label
+      btnToggleCustomer.textContent = isCustomer ? 'Unmark Customer' : 'Mark as Customer';
+      // Badge
+      const chip = pageTitle.querySelector('.chip-customer');
+      if (isCustomer){
+        ensureCustomerChip().style.display = 'inline-block';
+      } else if (chip){
+        chip.style.display = 'none';
+      }
+    }
+
+    btnToggleCustomer.addEventListener('click', async () => {
+      const target = btnToggleCustomer.textContent.includes('Unmark') ? 0 : 1;
+      const payload = { is_customer: target };
+      const res = await fetch('/api/client/' + clientId, {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const t = await res.text();
+      if (!res.ok){
+        alert('Failed to update customer flag: ' + t);
+        return;
+      }
+      updateCustomerUI(!!target);
+    });
+
+    function enterEdit(){
+      if (!currentData) return;
+      btnEdit.style.display = 'none';
+      btnSave.style.display = '';
+      btnCancel.style.display = '';
+
+      const map = {
+        customer_name: currentData['Customer Name'],
+        contact_name: currentData['Name of Contact'],
+        email: currentData['Email'],
+        phone: currentData['Phone'],
+        city: currentData['City'],
+        state: currentData['State'],
+        salesman: currentData['Salesman'],
+        last_call: currentData['Last Call'],
+        next_call: currentData['Next Call'],
+        obs: currentData['obs'] || ''
+      };
+
+      const fragments = [];
+      fragments.push(inputFor('Customer Name','customer_name',map.customer_name));
+      fragments.push(inputFor('Contact Name','contact_name',map.contact_name));
+      fragments.push(inputFor('Email','email',map.email));
+      fragments.push(inputFor('Phone','phone',map.phone));
+      fragments.push(inputFor('City','city',map.city));
+      fragments.push(inputFor('State','state',map.state));
+      fragments.push(inputFor('Sales Rep','salesman',map.salesman));
+      fragments.push(inputFor('Last Call','last_call',map.last_call));
+      fragments.push(inputFor('Next Call','next_call',map.next_call));
+      fragments.push(inputFor('Obs','obs',map.obs));
+      fieldsDiv.innerHTML = fragments.join('');
+    }
+
+    async function saveChanges(){
+      const payload = {};
+      fieldsDiv.querySelectorAll('.field[data-key] .editor input').forEach(inp => {
+        const key = inp.closest('.field').getAttribute('data-key');
+        payload[key] = inp.value;
+      });
+      const res = await fetch('/api/client/' + clientId, {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const txt = await res.text();
+      if (!res.ok){
+        alert('Failed to save: ' + txt);
+        return;
+      }
+      try{
+        const data = JSON.parse(txt);
+        if (data.updated === 0){
+          alert('No fields were updated.');
+        }
+      }catch(e){}
+      await loadClient();
+      exitEdit();
+    }
+
+    function exitEdit(){
+      btnEdit.style.display = '';
+      btnSave.style.display = 'none';
+      btnCancel.style.display = 'none';
+      loadClient();
+    }
+
+    btnEdit.addEventListener('click', enterEdit);
+    btnSave.addEventListener('click', saveChanges);
+    btnCancel.addEventListener('click', exitEdit);
+
+    function esc(s){return s.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')}
+
+    function noteItem(n){
+      const id = n.id;
+      const created = n.created_at;
+      const updated = n.updated_at || '';
+      const content = n.content || '';
+      return `<div class="note" data-id="${id}">
+        <div class="time">${created || ''}${updated ? ' · edited: ' + updated : ''}</div>
+        <div class="content">${esc(content)}</div>
+        <div class="actions">
+          <button class="secondary btn-edit">Edit</button>
+          <button class="secondary btn-save" style="display:none;">Save</button>
+          <button class="secondary btn-cancel" style="display:none;">Cancel</button>
+        </div>
+      </div>`;
+    }
+
+    async function loadNotes(){
+      const res = await fetch('/api/notes?client_id=' + clientId);
+      const data = await res.json();
+      notesDiv.innerHTML = data.items.map(noteItem).join('');
+      wireNoteEvents();
+    }
+
+    function wireNoteEvents(){
+      notesDiv.querySelectorAll('.note').forEach(noteEl => {
+        const btnEdit = noteEl.querySelector('.btn-edit');
+        const btnSave = noteEl.querySelector('.btn-save');
+        const btnCancel = noteEl.querySelector('.btn-cancel');
+        const contentDiv = noteEl.querySelector('.content');
+        let originalText = contentDiv.textContent;
+
+        btnEdit.addEventListener('click', () => {
+          originalText = contentDiv.textContent;
+          const ta = document.createElement('textarea');
+          ta.value = originalText;
+          contentDiv.innerHTML = '';
+          contentDiv.appendChild(ta);
+          btnEdit.style.display = 'none';
+          btnSave.style.display = '';
+          btnCancel.style.display = '';
+        });
+        btnCancel.addEventListener('click', () => {
+          contentDiv.innerHTML = esc(originalText);
+          btnEdit.style.display = '';
+          btnSave.style.display = 'none';
+          btnCancel.style.display = 'none';
+        });
+        btnSave.addEventListener('click', async () => {
+          const ta = contentDiv.querySelector('textarea');
+          const newContent = ta.value.trim();
+          if (!newContent){
+            alert('Empty content.');
+            return;
+          }
+          const form = new FormData();
+          form.set('content', newContent);
+          const id = noteEl.getAttribute('data-id');
+          const res = await fetch('/api/notes/' + id, { method:'PUT', body: form });
+          const t = await res.text();
+          if (res.ok){ await loadNotes(); } else { alert('Failed to save note: ' + t); }
+        });
+      });
+    }
+
+    btnAdd.addEventListener('click', async () => {
+      const text = newNote.value.trim();
+      if (!text){ alert('Type something.'); return; }
+      const form = new FormData();
+      form.set('client_id', String(clientId));
+      form.set('content', text);
+      const res = await fetch('/api/notes', { method:'POST', body: form });
+      const t = await res.text();
+      if (res.ok){ newNote.value = ''; await loadNotes(); } else { alert('Failed to add note: ' + t); }
+    });
+
+    loadClient();
+    loadNotes();
+  </script>
+<div style="margin-top:16px;border:1px solid #eee;padding:12px;border-radius:8px">
+  <h3>IA (beta)</h3>
+  <textarea id="ai-notes" rows="3" placeholder="Cole notas para pré-visualizar (não grava)" style="width:100%;"></textarea><br>
+  <button id="ai-preview">Pré-visualizar IA</button>
+  <button id="ai-reindex">Gerar IA p/ cliente</button>
+  <button id="ai-status">Ver status</button>
+  <pre id="ai-out" style="background:#f6f6f6;padding:8px;white-space:pre-wrap;margin-top:8px"></pre>
+</div>
+<script>
+(() => {
+  const out = document.getElementById('ai-out');
+  const put = x => out.textContent = JSON.stringify(x, null, 2);
+  const clientId = (window.CLIENT_ID ?? window.client_id ?? {{ client_id|default(0) }});
+
+  document.getElementById('ai-preview').onclick = async () => {
+    const notes = document.getElementById('ai-notes').value || '';
+    const r = await fetch('/ai/preview', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({notes_text:notes})});
+    put(await r.json());
+  };
+  document.getElementById('ai-reindex').onclick = async () => {
+    const r = await fetch('/ai/reindex', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({client_id:clientId})});
+    put(await r.json());
+  };
+  document.getElementById('ai-status').onclick = async () => {
+    const r = await fetch(`/ai/status?client_id=${encodeURIComponent(clientId)}`);
+    put(await r.json());
+  };
+})();
+</script>
+
+</body>
+</html>

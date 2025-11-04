@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Manager 2.0 — Customers</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Sales Manager 2.0</h1>
+    </div>
+
+    <!-- Filters -->
+    <form id="filtersForm" class="filters" onsubmit="return false;">
+      <input type="text" id="search" name="search" placeholder="Search by company / city" />
+
+      <select id="state" name="state">
+        <option value="">All states</option>
+        <option>AL</option><option>AK</option><option>AZ</option><option>AR</option>
+        <option>CA</option><option>CO</option><option>CT</option><option>DE</option>
+        <option>FL</option><option>GA</option><option>HI</option><option>ID</option>
+        <option>IL</option><option>IN</option><option>IA</option><option>KS</option>
+        <option>KY</option><option>LA</option><option>ME</option><option>MD</option>
+        <option>MA</option><option>MI</option><option>MN</option><option>MS</option>
+        <option>MO</option><option>MT</option><option>NE</option><option>NV</option>
+        <option>NH</option><option>NJ</option><option>NM</option><option>NY</option>
+        <option>NC</option><option>ND</option><option>OH</option><option>OK</option>
+        <option>OR</option><option>PA</option><option>RI</option><option>SC</option>
+        <option>SD</option><option>TN</option><option>TX</option><option>UT</option>
+        <option>VT</option><option>VA</option><option>WA</option><option>WV</option>
+        <option>WI</option><option>WY</option>
+      </select>
+
+      <label class="chk"><input type="checkbox" id="onlyCustomers"   name="only_customers"> Only Customers</label>
+      <label class="chk"><input type="checkbox" id="excludeMailchimp" name="exclude_mailchimp"> Hide Mailchimp</label>
+      <label class="chk"><input type="checkbox" id="excludeClosed"    name="exclude_closed"> Hide Closed</label>
+      <label class="chk"><input type="checkbox" id="excludeInactive"  name="exclude_inactive"> Hide Inactive</label>
+      <label class="chk"><input type="checkbox" id="excludeDuplicate" name="exclude_duplicate"> Hide Duplicate</label>
+
+      <div style="display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0 0 0;">
+        <input type="text" id="excludeKeywords" name="exclude_keywords" placeholder="Hide by keywords (e.g., inactive,duplicate,do not call)">
+      </div>
+
+      <div style="display:flex; gap:8px; margin:8px 0;">
+        <button id="btnApply" type="submit">Apply</button>
+        <button id="btnClear" type="button" class="secondary">Clear</button>
+      </div>
+    </form>
+
+    <!-- Results container rendered by clients_bootstrap.js v5 -->
+    <div id="clients-root"></div>
+
+    <div class="footer">
+      Jack Wood Sticks — filters v5
+      <div class="credit">
+        Built by <strong>Eduardo Wolinger</strong> —
+        <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts: load sanitizer and the v5 bootstrap (handles filters, paging, and rendering) -->
+  <script src="/static/fetch_sanitizer.js"></script>
+  <script src="/static/clients_bootstrap.js?v=5.0.0"></script>
+</body>
+</html>

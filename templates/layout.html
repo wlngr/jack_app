@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Sales Manager 2.0</title>
+  <!-- cache-busting to ensure new CSS loads -->
+  <link rel="stylesheet" href="/static/style.css?v=9"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <h1>Sales Manager 2.0</h1>
+      <nav>
+        <a href="/index">Home</a>
+        <a href="/call-planner">Call Planner</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<!-- Add this button where you want the control to be shown (e.g., top toolbar) -->
+<button id="recalc-ttb" style="margin:8px 0;">Recalcular TTB</button>
+
+<!-- Include the script once (ideally before </body>) -->
+<script src="/static/ttb.js"></script>
+<script>
+  // Adjust if your DB path differs
+  TTB.bindRecalc("#recalc-ttb", { dbPath: "./clients.db" });
+</script>

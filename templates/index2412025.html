@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sales Manager 2.0 — Customers</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="header">
+    <h1>Sales Manager 2.0</h1>
+    <div class="header-right">
+      <div id="count">Loading...</div>
+      <a href="/client/new" class="add-btn">➕ Add Client</a>
+      <button id="compactToggle" class="compact-btn">🗂️ Compact View</button>
+      <a href="/planner" target="_blank" class="planner-btn">📅 Call Planner</a>
+    </div>
+  </header>
+
+  <div class="filters">
+    <input type="text" id="search" placeholder="Search by company / city" />
+    <select id="state"><option value="">All states</option></select>
+    <label><input type="checkbox" id="only_customers"> Only Customers</label>
+    <label><input type="checkbox" id="exclude_mailchimp"> Exclude Mailchimp</label>
+    <label><input type="checkbox" id="exclude_closed"> Exclude Closed</label>
+    <label><input type="checkbox" id="exclude_inactive"> Exclude Inactive</label>
+    <label><input type="checkbox" id="exclude_duplicate"> Exclude Duplicate</label>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer class="footer">
+    Built by <strong>Eduardo Wolinger</strong> — <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+  </footer>
+
+  <script src="/static/sm_status_badges.js"></script>
+  <script>
+    const FILTERS_KEY = 'sales_manager_filters';
+    const defaultFilters = {search:'',state:'',only_customers:false,exclude_mailchimp:false,exclude_closed:false,exclude_inactive:false,exclude_duplicate:false};
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const saved = JSON.parse(localStorage.getItem(FILTERS_KEY) || '{}');
+      const filters = Object.assign({}, defaultFilters, saved);
+      applyFiltersToControls(filters);
+      attachHandlers();
+      if(localStorage.getItem('compactMode')==='true'){document.body.classList.add('compact');}
+      loadClients();
+    });
+
+    function attachHandlers(){
+      document.querySelectorAll('.filters input, .filters select').forEach(el => el.addEventListener('input', () => {
+        saveFilters();
+        loadClients();
+      }));
+      document.getElementById('compactToggle').addEventListener('click', toggleCompact);
+    }
+
+    function saveFilters(){
+      const f = {
+        search: document.getElementById('search').value.trim(),
+        state: document.getElementById('state').value,
+        only_customers: document.getElementById('only_customers').checked,
+        exclude_mailchimp: document.getElementById('exclude_mailchimp').checked,
+        exclude_closed: document.getElementById('exclude_closed').checked,
+        exclude_inactive: document.getElementById('exclude_inactive').checked,
+        exclude_duplicate: document.getElementById('exclude_duplicate').checked
+      };
+      localStorage.setItem(FILTERS_KEY, JSON.stringify(f));
+    }
+
+    function applyFiltersToControls(f){
+      document.getElementById('search').value=f.search||'';
+      document.getElementById('state').value=f.state||'';
+      document.getElementById('only_customers').checked=!!f.only_customers;
+      document.getElementById('exclude_mailchimp').checked=!!f.exclude_mailchimp;
+      document.getElementById('exclude_closed').checked=!!f.exclude_closed;
+      document.getElementById('exclude_inactive').checked=!!f.exclude_inactive;
+      document.getElementById('exclude_duplicate').checked=!!f.exclude_duplicate;
+    }
+
+    function normalizeList(data){
+      if(Array.isArray(data)) return { list:data, total:data.length };
+      if(data && Array.isArray(data.items)) return { list:data.items, total:data.count ?? data.items.length };
+      if(data && Array.isArray(data.clients)) return { list:data.clients, total:data.count ?? data.clients.length };
+      if(data && Array.isArray(data.results)) return { list:data.results, total:data.total ?? data.results.length };
+      return { list:[], total:0 };
+    }
+
+    function pick(obj, keys){ for(const k of keys){ if(obj && obj[k]!=null && obj[k] !== '') return obj[k]; } return ''; }
+
+    async function loadClients(){
+      const f = {
+        search: document.getElementById('search').value.trim(),
+        state: document.getElementById('state').value,
+        only_customers: document.getElementById('only_customers').checked,
+        exclude_mailchimp: document.getElementById('exclude_mailchimp').checked,
+        exclude_closed: document.getElementById('exclude_closed').checked,
+        exclude_inactive: document.getElementById('exclude_inactive').checked,
+        exclude_duplicate: document.getElementById('exclude_duplicate').checked
+      };
+      const q = new URLSearchParams();
+      if(f.search){ q.append('search', f.search); q.append('q', f.search); }
+      if(f.state) q.append('state', f.state);
+      if(f.only_customers) q.append('only_customers', 'true');
+      if(f.exclude_mailchimp) q.append('exclude_mailchimp', 'true');
+      if(f.exclude_closed) q.append('exclude_closed', 'true');
+      if(f.exclude_inactive) q.append('exclude_inactive', 'true');
+      if(f.exclude_duplicate) q.append('exclude_duplicate', 'true');
+
+      const res = await fetch('/api/clients' + (q.toString() ? '?' + q.toString() : ''));
+      const raw = await res.json();
+      const { list, total } = normalizeList(raw);
+      renderClients(list, total);
+    }
+
+    function renderClients(list, total){
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      document.getElementById('count').textContent = 'Visible customers: ' + (typeof total==='number' ? total : list.length);
+      if(!list.length){ grid.innerHTML = '<p>No clients found.</p>'; return; }
+
+      for(const c of list){
+        const company   = pick(c, ['Customer Name','customer_name','company','name']);
+        const contact   = pick(c, ['Name of Contact','contact','contact_name']);
+        const city      = pick(c, ['City','city']);
+        const state     = pick(c, ['State','state']);
+        const phone     = pick(c, ['Phone','phone']);
+        const email     = pick(c, ['Email','email']);
+        const rep       = pick(c, ['Salesman','sales_rep','salesman']);
+        const lastCall  = pick(c, ['Last Call','last_call','lastCall']);
+        const nextCall  = pick(c, ['Next Call','next_call','nextCall']);
+        const status    = window.SMStatus ? window.SMStatus.plannerStatus(nextCall) : {color:'grey',label:'No Next Call'};
+        const dot       = window.SMStatus ? window.SMStatus.renderDot(status) : '';
+
+        const card = document.createElement('a');
+        card.className = 'card';
+        card.href = '/client/' + (c.id ?? c.pk ?? c._id ?? '');
+        card.innerHTML = `
+          <div class="card-top">
+            <h3>${company || '(No name)'}</h3>
+            <div class="status-slot">${dot}</div>
+          </div>
+          <div class="meta">${[city, state].filter(Boolean).join(', ')}</div>
+          <div class="kv"><div class="k">Contact</div><div class="v">${contact || '—'}</div></div>
+          <div class="kv"><div class="k">Phone</div><div class="v">${phone || '—'}</div></div>
+          <div class="kv"><div class="k">Email</div><div class="v">${email || '—'}</div></div>
+          <div class="kv"><div class="k">Sales Rep</div><div class="v">${rep || '—'}</div></div>
+          <div class="kv"><div class="k">Last Call</div><div class="v">${lastCall || '—'}</div></div>
+          <div class="kv"><div class="k">Next Call</div><div class="v">${nextCall || '—'}</div></div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function toggleCompact(){
+      document.body.classList.toggle('compact');
+      localStorage.setItem('compactMode', document.body.classList.contains('compact'));
+    }
+  </script>
+</body>
+</html>

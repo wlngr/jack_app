@@ -1,0 +1,19 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit {{ client['Customer Name'] }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<h1>Edit {{ client['Customer Name'] }}</h1>
+<form method="post" action="/client/{{ client['rowid'] }}/edit">
+    <label>Name:</label><input type="text" name="customer_name" value="{{ client['Customer Name'] }}"><br>
+    <label>City:</label><input type="text" name="city" value="{{ client['City'] }}"><br>
+    <label>State:</label><input type="text" name="state" value="{{ client['State'] }}"><br>
+    <label>Email:</label><input type="email" name="email" value="{{ client['Email'] }}"><br>
+    <button type="submit">Save</button>
+</form>
+<a href="/client/{{ client['rowid'] }}">Cancel</a>
+</body>
+</html>

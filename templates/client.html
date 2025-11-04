@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Details</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #f5f6f8;
+      margin: 0;
+      color: #222;
+    }
+    header {
+      background: #004b8d;
+      color: white;
+      padding: 1rem 2rem;
+      font-size: 1.3rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    a {
+      color: white;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    main {
+      max-width: 800px;
+      margin: 2rem auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+    label {
+      display: block;
+      margin-top: 0.5rem;
+      font-weight: 600;
+    }
+    input,
+    textarea {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      margin-top: 0.3rem;
+    }
+    textarea {
+      height: 100px;
+      resize: vertical;
+    }
+    button {
+      margin-top: 1rem;
+      padding: 0.4rem 0.8rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .edit-btn {
+      background: #2563eb;
+      color: white;
+    }
+    .save-btn {
+      background: #16a34a;
+      color: white;
+    }
+    .cancel-btn {
+      background: #dc2626;
+      color: white;
+      margin-left: 8px;
+    }
+    #msg {
+      margin-top: 1rem;
+      font-weight: 600;
+    }
+    .hidden {
+      display: none;
+    }
+    #notesList div {
+      border-bottom: 1px solid #ddd;
+      padding: 0.5rem 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>📋 Client Details</div>
+    <a href="/">← Back to list</a>
+  </header>
+
+  <main>
+    <div id="viewMode">
+      <h2 id="clientName"></h2>
+      <p><b>Contact:</b> <span id="view_contact"></span></p>
+      <p><b>Phone:</b> <span id="view_phone"></span></p>
+      <p><b>Email:</b> <span id="view_email"></span></p>
+      <p><b>City:</b> <span id="view_city"></span></p>
+      <p><b>State:</b> <span id="view_state"></span></p>
+      <p><b>Sales Rep:</b> <span id="view_salesman"></span></p>
+      <p><b>Last Call:</b> <span id="view_last_call"></span></p>
+      <p><b>Next Call:</b> <span id="view_next_call"></span></p>
+      <p><b>Yearly Volume:</b> <span id="view_yearly_volume"></span></p>
+      <p><b>Country:</b> <span id="view_country"></span></p>
+      <p><b>Notes:</b> <span id="view_obs"></span></p>
+      <button class="edit-btn" onclick="toggleEdit(true)">✏️ Edit</button>
+    </div>
+
+    <form id="editForm" class="hidden">
+      <label>Company Name</label>
+      <input type="text" id="customer_name" name="Customer Name" />
+
+      <label>Contact Name</label>
+      <input type="text" id="contact_name" name="Name of Contact" />
+
+      <label>Phone</label>
+      <input type="text" id="phone" name="Phone" />
+
+      <label>Email</label>
+      <input type="email" id="email" name="Email" />
+
+      <label>City</label>
+      <input type="text" id="city" name="City" />
+
+      <label>State</label>
+      <input type="text" id="state" name="State" />
+
+      <label>Sales Rep</label>
+      <input type="text" id="salesman" name="Salesman" />
+
+      <label>Last Call</label>
+      <input type="date" id="last_call" name="Last Call" />
+
+      <label>Next Call</label>
+      <input type="date" id="next_call" name="Next Call" />
+
+      <label>Yearly Volume</label>
+      <input type="text" id="yearly_volume" name="Yearly Volume" />
+
+      <label>Country</label>
+      <input type="text" id="country" name="country" />
+
+      <label>Notes</label>
+      <textarea id="obs" name="obs"></textarea>
+
+      <button type="submit" class="save-btn">💾 Save Changes</button>
+      <button type="button" class="cancel-btn" onclick="toggleEdit(false)">✖ Cancel</button>
+      <div id="msg"></div>
+    </form>
+
+    <section id="notesSection" style="margin-top:2rem;">
+      <h3>🗒️ Notes History</h3>
+      <div id="notesList"></div>
+
+      <form id="noteForm" style="margin-top:1rem;">
+        <textarea id="noteContent" placeholder="Add a new note..." required></textarea>
+        <button type="submit" class="save-btn">➕ Add Note</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const clientId = window.location.pathname.split("/").pop();
+
+    async function loadClient() {
+      const res = await fetch(`/api/client/${clientId}`);
+      const c = await res.json();
+      const contact = c["Name of Contact"] || c["contact_name"] || "-";
+      const notes = c["obs"] || c["Notes"] || "-";
+
+      document.getElementById("clientName").textContent = c["Customer Name"] || "-";
+      document.getElementById("view_contact").textContent = contact;
+      document.getElementById("view_phone").textContent = c["Phone"] || "-";
+      document.getElementById("view_email").textContent = c["Email"] || "-";
+      document.getElementById("view_city").textContent = c["City"] || "-";
+      document.getElementById("view_state").textContent = c["State"] || "-";
+      document.getElementById("view_salesman").textContent = c["Salesman"] || "-";
+      document.getElementById("view_last_call").textContent = c["Last Call"] || "-";
+      document.getElementById("view_next_call").textContent = c["Next Call"] || "-";
+      document.getElementById("view_yearly_volume").textContent = c["Yearly Volume"] || "-";
+      document.getElementById("view_country").textContent = c["country"] || "-";
+      document.getElementById("view_obs").textContent = notes;
+
+      document.getElementById("customer_name").value = c["Customer Name"] || "";
+      document.getElementById("contact_name").value = contact === "-" ? "" : contact;
+      document.getElementById("phone").value = c["Phone"] || "";
+      document.getElementById("email").value = c["Email"] || "";
+      document.getElementById("city").value = c["City"] || "";
+      document.getElementById("state").value = c["State"] || "";
+      document.getElementById("salesman").value = c["Salesman"] || "";
+      document.getElementById("last_call").value = (c["Last Call"] || "").slice(0, 10);
+      document.getElementById("next_call").value = (c["Next Call"] || "").slice(0, 10);
+      document.getElementById("yearly_volume").value = c["Yearly Volume"] || "";
+      document.getElementById("country").value = c["country"] || "";
+      document.getElementById("obs").value = notes === "-" ? "" : notes;
+    }
+
+    function toggleEdit(editMode) {
+      document.getElementById("viewMode").classList.toggle("hidden", editMode);
+      document.getElementById("editForm").classList.toggle("hidden", !editMode);
+      document.getElementById("msg").textContent = "";
+    }
+
+    document.getElementById("editForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("msg");
+      msg.textContent = "Saving...";
+      msg.style.color = "#004b8d";
+      const formData = new FormData(e.target);
+      const data = Object.fromEntries(formData.entries());
+
+      const r = await fetch(`/api/client/${clientId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      if (r.ok) {
+        msg.textContent = "✅ Client updated successfully!";
+        msg.style.color = "#10b981";
+        setTimeout(() => {
+          toggleEdit(false);
+          loadClient();
+        }, 800);
+      } else {
+        msg.textContent = "❌ Error saving changes.";
+        msg.style.color = "#ef4444";
+      }
+    });
+
+    async function loadNotes() {
+      const r = await fetch(`/api/notes?client_id=${clientId}`);
+      const data = await r.json();
+      const container = document.getElementById("notesList");
+      container.innerHTML = "";
+
+      if (data.count === 0) {
+        container.innerHTML = "<p>No notes yet.</p>";
+        return;
+      }
+
+      data.items.forEach((n) => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <p style='margin-bottom:0.3rem;'>${n.content}</p>
+          <small style='color:#666;'>${n.created_at || "–"}</small>
+          <div style='margin-top:0.3rem;'>
+            <button onclick="editNote(${n.id}, '${encodeURIComponent(n.content)}')" style='background:#2563eb;color:white;'>🖊️ Edit</button>
+            <button onclick="deleteNote(${n.id})" style='background:#dc2626;color:white;margin-left:6px;'>🗑️ Delete</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function addNote(e) {
+      e.preventDefault();
+      const content = document.getElementById("noteContent").value.trim();
+      if (!content) return;
+      const fd = new FormData();
+      fd.append("client_id", clientId);
+      fd.append("content", content);
+      const r = await fetch("/api/notes", { method: "POST", body: fd });
+      if (r.ok) {
+        document.getElementById("noteContent").value = "";
+        await loadNotes();
+      } else {
+        alert("Failed to add note");
+      }
+    }
+
+    async function editNote(id, currentContent) {
+      const newText = prompt("Edit note:", decodeURIComponent(currentContent));
+      if (newText === null) return;
+      const r = await fetch(`/api/notes/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: newText }),
+      });
+      if (r.ok) await loadNotes();
+      else alert("Failed to update note");
+    }
+
+    async function deleteNote(id) {
+      if (!confirm("Delete this note permanently?")) return;
+      const r = await fetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (r.ok) await loadNotes();
+      else alert("Failed to delete note");
+    }
+
+    document.getElementById("noteForm").addEventListener("submit", addNote);
+
+    loadClient();
+    loadNotes();
+  </script>
+</body>
+</html>

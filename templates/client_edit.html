@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Edit Client</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .form { max-width: 720px; margin: 24px auto; }
+    .row { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+    .row label { font-weight: 600; }
+    .row input, .row textarea { width: 100%; padding: 8px; }
+    .actions { margin-top: 16px; display: flex; gap: 12px; }
+    .button { padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; text-decoration: none; }
+    .primary { background: #111; color: #fff; border-color: #111; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Edit Client</h1>
+    <form class="form" method="post">
+      <div class="row"><label>Company</label>
+        <input name="company" value="{{ client.get('Company') or client.get('Company Name') or client.get('Customer Name') or client.get('Customer') or '' }}">
+      </div>
+      <div class="row"><label>Contact</label>
+        <input name="contact" value="{{ client.get('Name of Contact') or client.get('Contact Name') or '' }}">
+      </div>
+      <div class="row"><label>Phone</label>
+        <input name="phone" value="{{ client.get('Phone') or '' }}">
+      </div>
+      <div class="row"><label>Email</label>
+        <input name="email" value="{{ client.get('Email') or '' }}">
+      </div>
+      <div class="row"><label>City</label>
+        <input name="city" value="{{ client.get('City') or '' }}">
+      </div>
+      <div class="row"><label>State</label>
+        <input name="state" value="{{ client.get('State') or '' }}">
+      </div>
+      <div class="row"><label>Sales Rep</label>
+        <input name="salesman" value="{{ client.get('Salesman') or '' }}">
+      </div>
+      <div class="row"><label>Last Call</label>
+        <input name="last_call" value="{{ client.get('Last Call') or '' }}" placeholder="YYYY-MM-DD or free text">
+      </div>
+      <div class="row"><label>Next Call</label>
+        <input name="next_call" value="{{ client.get('Next Call') or '' }}" placeholder="YYYY-MM-DD or free text">
+      </div>
+      <div class="row"><label>Notes</label>
+        <textarea name="notes" rows="4">{{ client.get('obs') or '' }}</textarea>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit">Save</button>
+        <a class="button" href="/client/{{ client.get('id') }}">Cancel</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

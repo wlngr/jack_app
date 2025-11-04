@@ -1,0 +1,66 @@
+{% extends "layout.html" %}
+{% block content %}
+<h2>Novo Cliente</h2>
+<form action="/clients/new" method="post" class="panel" style="display:grid;gap:10px;max-width:640px">
+  <div>
+    <label>Código do Cliente (C. Code)</label><br>
+    <input type="text" name="ccode" placeholder="ex.: 1234">
+  </div>
+  <div>
+    <label>Empresa (Company / Customer Name) *</label><br>
+    <input type="text" name="company" required>
+  </div>
+  <div>
+    <label>Contato</label><br>
+    <input type="text" name="contact">
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div>
+      <label>Telefone</label><br>
+      <input type="text" name="phone">
+    </div>
+    <div>
+      <label>Email</label><br>
+      <input type="text" name="email">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 120px 1fr;gap:10px">
+    <div>
+      <label>Cidade</label><br>
+      <input type="text" name="city">
+    </div>
+    <div>
+      <label>UF/Estado</label><br>
+      <input type="text" name="state" placeholder="ex.: FL, SP">
+    </div>
+    <div>
+      <label>País</label><br>
+      <input type="text" name="country" placeholder="ex.: US, BR">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div>
+      <label>Sales Rep</label><br>
+      <input type="text" name="salesman">
+    </div>
+    <div>
+      <label>Próxima Ligação (Next Call)</label><br>
+      <input type="text" name="next_call" placeholder="YYYY-MM-DD ou texto">
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div>
+      <label>Última Ligação (Last Call)</label><br>
+      <input type="text" name="last_call" placeholder="YYYY-MM-DD ou texto">
+    </div>
+    <div>
+      <label>Notas (obs)</label><br>
+      <input type="text" name="notes">
+    </div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button type="submit">Salvar</button>
+    <a class="button-outline" href="/index">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,6 @@
+
+c_code,months,customer_name,last_call,next_call,obs,salesman,time_zone,name_of_contact,phone,yearly_volume,email,city,state,country,status,loyal
+HE003,6,Acme Pops LLC,2025-08-01,2025-09-15,Cliente recorrente,John,EST,Mary Smith,555-1000,120k,acme@example.com,Columbus,OH,USA,,1
+BW094,12,Bowtie Foods,2025-07-20,2025-10-20,Prefere contato por e-mail,Ana,EST,Tom Lee,555-2000,90k,bowtie@example.com,Cincinnati,OH,USA,Mailchimp,0
+JX777,18,Leaping Joy Trading,2025-06-10,2025-09-30,Parceiro HK,Marco,HKT,Jacky Chan,+852-1234,300k,hk@example.com,Hong Kong,HK,China,Closed,1
+AA010,9,Sunshine Treats,2025-06-15,2025-09-15,Respondem rápido,John,CST,Julia Rose,555-3000,60k,sunshine@example.com,Chicago,IL,USA,Inactive,0

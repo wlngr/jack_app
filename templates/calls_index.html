@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Call Planner</title>
+  <link rel="stylesheet" href="/static/calls.css" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1 { color: #333; }
+    .call { padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 10px; }
+    .empty { color: #888; font-style: italic; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📞 Call Planner</h1>
+    <p><a href="/" target="_self">← Back to Sales Manager</a></p>
+  </header>
+
+  <main>
+    <section id="list"></section>
+
+    <section id="new-call">
+      <h2>New Call</h2>
+      <form id="create-form">
+        <input type="number" name="client_id" placeholder="Client ID" required />
+        <input type="text" name="title" placeholder="Title" required />
+        <input type="datetime-local" name="due_at" required />
+        <textarea name="notes" placeholder="Notes"></textarea>
+        <button type="submit">Create</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    async function loadCalls() {
+      const res = await fetch('/api/calls');
+      const data = await res.json();
+      const list = document.getElementById('list');
+
+      if (!data.items || data.items.length === 0) {
+        list.innerHTML = "<p class='empty'>No calls scheduled.</p>";
+        return;
+      }
+
+      list.innerHTML = data.items.map(c => `
+        <div class="call">
+          <b>${c.title || "Untitled Call"}</b><br>
+          Client ID: ${c.client_id}<br>
+          Due: ${c.due_at}<br>
+          <small>${c.notes || ""}</small>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('create-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      await fetch('/api/calls', { method: 'POST', body: formData });
+      e.target.reset();
+      loadCalls();
+    };
+
+    loadCalls();
+  </script>
+</body>
+</html>

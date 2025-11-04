@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Client</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #f5f6f8;
+      margin: 0;
+      padding: 0;
+      color: #222;
+    }
+    header {
+      background: #004b8d;
+      color: white;
+      padding: 1rem 2rem;
+      font-size: 1.3rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    main {
+      max-width: 600px;
+      margin: 2rem auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 2rem;
+    }
+    label { display:block; margin-top: 1rem; font-weight: 600; }
+    input {
+      width: 100%; padding: 0.5rem; border: 1px solid #ccc;
+      border-radius: 6px; margin-top: 0.3rem;
+    }
+    button {
+      margin-top: 1.5rem; padding: 0.6rem 1.2rem;
+      background: #004b8d; color: white; border: none;
+      border-radius: 6px; cursor: pointer;
+    }
+    button:hover { background: #0062c4; }
+    #msg { margin-top: 1rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>➕ Add New Client</div>
+    <a href="/" style="color:white;text-decoration:none;">← Back</a>
+  </header>
+
+  <main>
+    <form id="addClientForm">
+      <label>Customer Name</label>
+      <input type="text" name="customer_name" required>
+
+      <label>City</label>
+      <input type="text" name="city" required>
+
+      <label>State</label>
+      <input type="text" name="state" required>
+
+      <label>Salesman</label>
+      <input type="text" name="salesman" required>
+
+      <label>Phone</label>
+      <input type="text" name="phone">
+
+      <label>Email</label>
+      <input type="email" name="email" required>
+
+      <button type="submit">💾 Save Client</button>
+      <div id="msg"></div>
+    </form>
+  </main>
+
+  <script>
+    document.getElementById("addClientForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const form = e.target;
+      const data = Object.fromEntries(new FormData(form));
+      const msg = document.getElementById("msg");
+      msg.textContent = "Saving...";
+      msg.style.color = "#004b8d";
+
+      const r = await fetch("/api/clients", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data)
+      });
+      if (r.ok) {
+        msg.textContent = "✅ Client added successfully!";
+        msg.style.color = "#10b981";
+        form.reset();
+        setTimeout(() => location.href = "/", 1000);
+      } else {
+        const err = await r.json();
+        msg.textContent = "❌ Error: " + (err.detail || r.statusText);
+        msg.style.color = "#ef4444";
+      }
+    });
+  </script>
+</body>
+</html>

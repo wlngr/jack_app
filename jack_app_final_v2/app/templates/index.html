@@ -1,0 +1,30 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Client List</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <h1>Client List</h1>
+    <form method="get" action="/index">
+        <input type="text" name="name" placeholder="Search by name...">
+        <input type="text" name="state" placeholder="Search by state...">
+        <label><input type="checkbox" name="hide_closed"> Hide CLOSED</label>
+        <label><input type="checkbox" name="hide_mailchimp"> Hide MailChimp</label>
+        <button type="submit">Apply Filters</button>
+    </form>
+    <ul>
+        {% for client in clients %}
+        <li>
+            <a href="/client/{{ client['C. Code'] }}" class="card {% if client['months'] and client['months']|int <= 6 %}highlight{% endif %}">
+                {{ client['Customer Name'] }}
+            </a><br>
+            Next Call: {{ client['Next Call'] }}<br>
+            State: {{ client['State'] }}<br>
+            Salesman: {{ client['Salesman'] }}
+        </li>
+        {% endfor %}
+    </ul>
+</body>
+</html>

@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Manager 2.0 — Call Planner</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .group{margin:16px 0;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;background:#fff}
+    .group-header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f9fafb;border-bottom:1px solid #e5e7eb}
+    .group-title{font-weight:600}
+    .group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;padding:12px}
+    .overdue .group-header{background:#fff5f5;border-color:#fecaca}
+    .empty{padding:18px 12px;border:1px dashed #e5e7eb;border-radius:12px;background:#fafafa;margin-top:12px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Call Planner</h1>
+      <div class="count" id="subtitle">Loading…</div>
+    </div>
+
+    <div class="filters">
+      <input type="date" id="start">
+      <input type="number" id="days" min="1" max="60" value="14" style="width:90px">
+      <input type="text" id="search" placeholder="Search by company / city">
+      <select id="state">
+        <option value="">All states</option>
+        <option>AL</option><option>AK</option><option>AZ</option><option>AR</option>
+        <option>CA</option><option>CO</option><option>CT</option><option>DE</option>
+        <option>FL</option><option>GA</option><option>HI</option><option>ID</option>
+        <option>IL</option><option>IN</option><option>IA</option><option>KS</option>
+        <option>KY</option><option>LA</option><option>ME</option><option>MD</option>
+        <option>MA</option><option>MI</option><option>MN</option><option>MS</option>
+        <option>MO</option><option>MT</option><option>NE</option><option>NV</option>
+        <option>NH</option><option>NJ</option><option>NM</option><option>NY</option>
+        <option>NC</option><option>ND</option><option>OH</option><option>OK</option>
+        <option>OR</option><option>PA</option><option>RI</option><option>SC</option>
+        <option>SD</option><option>TN</option><option>TX</option><option>UT</option>
+        <option>VT</option><option>VA</option><option>WA</option><option>WV</option>
+        <option>WI</option><option>WY</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="cbMailchimp"> Hide Mailchimp</label>
+      <label class="chk"><input type="checkbox" id="cbClosed"> Hide Closed</label>
+      <label class="chk"><input type="checkbox" id="cbInactive"> Hide Inactive</label>
+      <label class="chk"><input type="checkbox" id="cbDuplicate"> Hide Duplicate</label>
+      <label class="chk"><input type="checkbox" id="cbHideOverdue"> Hide Overdue</label>
+    </div>
+
+    <div style="display:flex; gap:8px; margin:8px 0;">
+      <button id="btnApply">Apply</button>
+      <a href="/index" class="chip">← Back to list</a>
+    </div>
+
+    <div id="groups"></div>
+
+    <div class="footer">
+      Sales Manager 2.0 — call planner v4.6.1 (hide overdue)
+      <div class="credit">
+        Built by <strong>Eduardo Wolinger</strong> —
+        <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function safe(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function kv(label, value, cls){
+      return `<div class="kv ${cls||''}"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`;
+    }
+    function card(c){
+      const company = c['Customer Name'] || '';
+      const contact = c['Name of Contact'] || '';
+      const cityState = `${c['City'] || ''}${c['State'] ? ', ' + c['State'] : ''}`;
+      const email = c['Email'] || '';
+      const phone = c['Phone'] || '';
+      const rep = c['Salesman'] || '';
+      const lastCall = c['Last Call'] || '';
+      const nextCall = c['Next Call'] || '';
+      const a = document.createElement('a');
+      a.className = 'card cardlink';
+      a.href = '/client/' + c.id;
+      a.innerHTML = `
+        <div class="card-top"><div class="statuses"></div></div>
+        <div class="kvlist">
+          ${kv('Company Name', company, 'kv-company')}
+          ${kv('Contact Name', contact)}
+          ${kv('Location', cityState)}
+          ${kv('Phone', phone)}
+          ${kv('Email', email)}
+          ${kv('Sales Rep', rep)}
+          ${kv('Last Call', lastCall)}
+          ${kv('Next Call', nextCall)}
+        </div>`;
+      return a;
+    }
+
+    const start = document.getElementById('start');
+    const days = document.getElementById('days');
+    const search = document.getElementById('search');
+    const stateSel = document.getElementById('state');
+    const cbMailchimp = document.getElementById('cbMailchimp');
+    const cbClosed = document.getElementById('cbClosed');
+    const cbInactive = document.getElementById('cbInactive');
+    const cbDuplicate = document.getElementById('cbDuplicate');
+    const cbHideOverdue = document.getElementById('cbHideOverdue');
+    const btnApply = document.getElementById('btnApply');
+    const groupsDiv = document.getElementById('groups');
+    const subtitle = document.getElementById('subtitle');
+
+    function saveUiState(){
+      const p = new URLSearchParams(location.search);
+      if (cbHideOverdue.checked) p.set('hide_overdue','true'); else p.delete('hide_overdue');
+      history.replaceState({}, '', location.pathname + (p.toString() ? ('?' + p.toString()) : ''));
+    }
+    function readUiState(){
+      const p = new URLSearchParams(location.search);
+      cbHideOverdue.checked = p.get('hide_overdue') === 'true';
+    }
+    readUiState();
+    cbHideOverdue.addEventListener('change', ()=>{ saveUiState(); load(); });
+
+    function buildUrl(){
+      const p = new URLSearchParams();
+      if (start.value) p.set('start', start.value);
+      if (days.value) p.set('days', days.value);
+      if (search.value) p.set('search', search.value);
+      if (stateSel.value) p.set('state', stateSel.value);
+      if (cbMailchimp.checked) p.set('exclude_mailchimp', 'true');
+      if (cbClosed.checked) p.set('exclude_closed', 'true');
+      if (cbInactive.checked) p.set('exclude_inactive', 'true');
+      if (cbDuplicate.checked) p.set('exclude_duplicate', 'true');
+      return '/api/calls?' + p.toString();
+    }
+
+    function groupBlock(title, list, extraClass){
+      const wrap = document.createElement('div');
+      wrap.className = 'group ' + (extraClass||'');
+      wrap.innerHTML = `<div class="group-header"><div class="group-title">${title}</div><div>${list.length} customers</div></div>`;
+      const grid = document.createElement('div');
+      grid.className = 'group-grid';
+      list.forEach(c => grid.appendChild(card(c)));
+      wrap.appendChild(grid);
+      return wrap;
+    }
+
+    async function load(){
+      const url = buildUrl();
+      const res = await fetch(url);
+      const data = await res.json();
+      subtitle.textContent = `Window: ${data.start} • ${data.days} days`;
+
+      groupsDiv.innerHTML = '';
+
+      let rendered = 0;
+
+      if (!cbHideOverdue.checked && data.overdue && data.overdue.count){
+        groupsDiv.appendChild(groupBlock('Overdue', data.overdue.items, 'overdue'));
+        rendered += data.overdue.count;
+      }
+
+      data.groups.forEach(g => {
+        if (g.count){
+          groupsDiv.appendChild(groupBlock(g.label, g.items));
+          rendered += g.count;
+        }
+      });
+
+      if (data.nodate && data.nodate.count){
+        groupsDiv.appendChild(groupBlock('No date', data.nodate.items));
+        rendered += data.nodate.count;
+      }
+
+      if (rendered === 0){
+        const msg = document.createElement('div');
+        msg.className = 'empty';
+        msg.innerHTML = 'No calls in this window. Try increasing <strong>Days</strong>, changing <strong>Start</strong> or relaxing filters.';
+        groupsDiv.appendChild(msg);
+      }
+    }
+
+    // defaults: today & 14 days
+    const t = new Date();
+    const mm = String(t.getMonth()+1).padStart(2,'0');
+    const dd = String(t.getDate()).padStart(2,'0');
+    start.value = `${t.getFullYear()}-${mm}-${dd}`;
+
+    btnApply.addEventListener('click', load);
+
+    load();
+  </script>
+</body>
+</html>

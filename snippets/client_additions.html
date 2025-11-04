@@ -1,0 +1,11 @@
+<!-- Insights block will render here -->
+<div id="ttb-insights"></div>
+
+<!-- Orders section (the script will fill this and build the table/form) -->
+<section id="orders-section"></section>
+
+<!-- Include the script once (ideally before </body>) -->
+<script src="/static/ttb.js"></script>
+<script>
+  TTB.clientPage.init({ dbPath: "./clients.db" });
+</script>

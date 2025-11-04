@@ -1,0 +1,22 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit Client - {{ client['Customer Name'] }}</title>
+</head>
+<body>
+    <h1>Edit Client - {{ client['Customer Name'] }}</h1>
+    <form action="/client/{{ client['id'] }}/edit" method="post">
+        <p><label>Customer Name: <input type="text" name="Customer Name" value="{{ client['Customer Name'] }}"></label></p>
+        <p><label>City: <input type="text" name="City" value="{{ client['City'] }}"></label></p>
+        <p><label>State: <input type="text" name="State" value="{{ client['State'] }}"></label></p>
+        <p><label>Phone: <input type="text" name="Phone" value="{{ client['Phone'] }}"></label></p>
+        <p><label>Email: <input type="text" name="Email" value="{{ client['Email'] }}"></label></p>
+        <p><label>Last Call: <input type="datetime-local" name="Last Call" value="{{ client['Last Call'] }}"></label></p>
+        <p><label>Next Call: <input type="datetime-local" name="Next Call" value="{{ client['Next Call'] }}"></label></p>
+        <p><label>Salesman: <input type="text" name="Salesman" value="{{ client['Salesman'] }}"></label></p>
+        <button type="submit">Save Changes</button>
+    </form>
+    <a href="/client/{{ client['id'] }}">← Back to client</a>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clientes — TTB (fix)</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;color:#fff;font-size:12px}
+    .pill.ok{background:#22c55e}.pill.attention{background:#f59e0b}.pill.due{background:#ef4444}
+    .table{width:100%;border-collapse:collapse;margin-top:12px}
+    .table th,.table td{border:1px solid #eee;padding:8px 10px;text-align:left}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>Clientes</h1>
+    <button id="recalc-ttb" class="secondary">Recalculate TTB</button>
+  </header>
+
+  <table class="table" id="clients-table">
+    <thead><tr><th>ID</th><th>Cliente</th><th>Score</th><th>Status</th><th>Abrir</th></tr></thead>
+    <tbody><tr><td colspan="5">Carregando...</td></tr></tbody>
+  </table>
+
+  <script src="/static/ttb.legacy.js"></script>
+  <script>
+    TTB.bindRecalc('#recalc-ttb', { dbPath: './clients.db' });
+    
+function safeName(c){ return c.customer_name || c["Customer Name"] || c.name || "(sem nome)"; }
+function safeFlags(v){ try{ if(!v) return {}; if(typeof v==='string'){ var t=v.trim().toLowerCase(); if(t==='none'||t==='null'||t==='') return {}; return JSON.parse(v); } return v||{}; }catch(e){ return {}; } }
+function badgeFor(score, flags){
+  if (flags && (flags.due_now || flags.excluded)) return ["DUE", "pill due"];
+  if (flags && flags.attention_window) return ["ATENÇÃO", "pill attention"];
+  if (typeof score === 'number' && score >= 70) return ["DUE", "pill due"];
+  if (typeof score === 'number' && score >= 40) return ["ATENÇÃO", "pill attention"];
+  return ["OK", "pill ok"];
+}
+async function fetchClients(url){
+  const res = await fetch(url);
+  const text = await res.text();
+  // try to parse both array and {count, items}
+  let data;
+  try { data = JSON.parse(text); } catch(e){ throw new Error('JSON inválido da API'); }
+  const list = Array.isArray(data) ? data : (data && data.items ? data.items : []);
+  return { list, raw: data, status: res.status, url: res.url };
+}
+
+    (async function(){
+      const tbody = document.querySelector("#clients-table tbody");
+      try {
+        // usa params que você já tem no backend
+        const { list } = await fetchClients('/api/clients?exclude_mailchimp=true&exclude_closed=true');
+        tbody.innerHTML = "";
+        list.forEach(c => {
+          const flags = safeFlags(c.ai_flags);
+          const bd = badgeFor(c.ai_time_to_buy_score, flags);
+          const tr = document.createElement("tr");
+          tr.innerHTML = "<td>"+(c.id||c.ID||'')+"</td>"
+                       + "<td>"+safeName(c)+"</td>"
+                       + "<td>"+(c.ai_time_to_buy_score==null?'-':c.ai_time_to_buy_score)+"</td>"
+                       + "<td><span class=\""+bd[1]+"\">"+bd[0]+"</span></td>"
+                       + "<td><a href=\"/client/"+(c.id||c.ID)+"\">abrir</a></td>";
+          tbody.appendChild(tr);
+        });
+        if (!list.length) tbody.innerHTML = "<tr><td colspan='5'>Nenhum cliente encontrado.</td></tr>";
+      } catch (e) {
+        console.error(e);
+        tbody.innerHTML = "<tr><td colspan='5'>Falha ao listar clientes.</td></tr>";
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Details</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      margin: 0;
+      background: #f8f9fa;
+      color: #222;
+    }
+    header {
+      background: #004b8d;
+      color: white;
+      padding: 1rem 2rem;
+      font-size: 1.3rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    main {
+      max-width: 900px;
+      margin: 2rem auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      padding: 2rem;
+    }
+    .kv { display: flex; margin-bottom: 6px; }
+    .k { width: 150px; font-weight: bold; color: #555; }
+    .v { flex: 1; color: #333; }
+    .section { margin-top: 2rem; }
+    h2 { border-bottom: 2px solid #004b8d; padding-bottom: 0.3rem; color: #004b8d; }
+    textarea {
+      width: 100%; min-height: 80px; padding: 0.5rem;
+      border: 1px solid #ccc; border-radius: 6px; resize: vertical;
+    }
+    button {
+      background: #004b8d; color: white; border: none;
+      padding: 0.4rem 0.9rem; border-radius: 6px; cursor: pointer;
+    }
+    button:hover { background: #0062c4; }
+    .btn.secondary { background: #e2e8f0; color: #222; }
+    .btn.secondary:hover { background: #cbd5e1; }
+    .note-card {
+      border: 1px solid #ddd; background: #fafafa; border-radius: 8px;
+      padding: 0.6rem 0.8rem; margin-bottom: 0.6rem;
+    }
+    .note-date { font-size: 0.8rem; color: #666; margin-bottom: 4px; }
+    .no-notes { color: #666; font-style: italic; }
+    #cd_msg { font-size: 0.9rem; margin-left: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>📋 Client Details</div>
+    <a href="/" style="color:white;text-decoration:none;font-size:0.9rem;">← Back to list</a>
+  </header>
+  <main>
+    <div id="clientKv"></div>
+
+    <div class="section">
+      <h2>Call Dates</h2>
+      <form id="callDatesForm" action="/api/update_call_dates" method="post">
+        <input type="hidden" id="cd_client_id" name="client_id" />
+        <label>Last Call:</label>
+        <input type="date" id="cd_last_call" name="last_call" />
+        &nbsp;&nbsp;
+        <label>Next Call:</label>
+        <input type="date" id="cd_next_call" name="next_call" />
+        &nbsp;&nbsp;
+        <button type="submit">💾 Save</button>
+        <span id="cd_msg"></span>
+      </form>
+    </div>
+
+    <div class="section">
+      <h2>Notes</h2>
+      <form id="noteForm">
+        <textarea id="newNote" placeholder="Add a new note..."></textarea>
+        <br />
+        <button type="submit">➕ Add Note</button>
+      </form>
+      <div id="notesList" style="margin-top:1rem;"></div>
+    </div>
+  </main>
+
+  <script>
+    function safe(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function kv(label, value){ return `<div class="kv"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`; }
+
+    function toInputDate(str) {
+      if (!str) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0,10);
+      const d = new Date(str);
+      if (!isNaN(d)) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth()+1).padStart(2,'0');
+        const day = String(d.getDate()).padStart(2,'0');
+        return `${y}-${m}-${day}`;
+      }
+      return '';
+    }
+
+    async function loadClient(id){
+      const r = await fetch(`/api/client/${id}`);
+      if (!r.ok){ document.getElementById('clientKv').innerHTML = '<em>Client not found</em>'; return; }
+      const c = await r.json();
+      const kvs = [
+        kv('Company Name', c['Customer Name']),
+        kv('Contact Name', c['Name of Contact']),
+        kv('Phone', c['Phone']),
+        kv('Email', c['Email']),
+        kv('City', c['City']),
+        kv('State', c['State']),
+        kv('Sales Rep', c['Salesman']),
+        kv('Last Call', c['Last Call']),
+        kv('Next Call', c['Next Call']),
+        kv('Yearly Volume', c['Yearly Volume']),
+        kv('Country', c['country']),
+        kv('Notes', c['obs'])
+      ].join('');
+
+      document.getElementById('clientKv').innerHTML = kvs;
+      document.getElementById('clientIdHidden')?.remove();
+      const hidden = document.createElement('input');
+      hidden.type = 'hidden';
+      hidden.id = 'clientIdHidden';
+      hidden.value = c.id || '';
+      document.body.appendChild(hidden);
+
+      document.getElementById('cd_client_id').value = c.id || '';
+      document.getElementById('cd_last_call').value = toInputDate(c['Last Call']);
+      document.getElementById('cd_next_call').value = toInputDate(c['Next Call']);
+    }
+
+    async function loadNotes(id){
+      const r = await fetch(`/api/notes?client_id=${id}`);
+      const j = await r.json();
+      const list = document.getElementById('notesList');
+      list.innerHTML = '';
+
+      const notes = j.items || j;
+      if (!notes.length){
+        list.innerHTML = '<p class="no-notes">No notes yet.</p>';
+        return;
+      }
+
+      for (const n of notes){
+        const div = document.createElement('div');
+        div.className = 'note-card';
+        const created = n.created_at ? `<div class='note-date'>${safe(n.created_at)}</div>` : '';
+        div.innerHTML = `
+          <div id="note-view-${n.id}">
+            ${created}
+            <p>${safe(n.content || n.note_text || '')}</p>
+            <button class="btn secondary" onclick="editNote(${n.id}, '${(n.content || n.note_text || '').replace(/'/g,'&#39;')}')">✏️ Edit</button>
+            <button class="btn secondary" onclick="deleteNote(${n.id})">🗑️ Delete</button>
+          </div>
+          <div id="note-edit-${n.id}" style="display:none;">
+            <textarea id="edit-content-${n.id}" class="form-control mb-2">${safe(n.content || n.note_text || '')}</textarea>
+            <button class="btn" onclick="saveEdit(${n.id})">💾 Save</button>
+            <button class="btn secondary" onclick="cancelEdit(${n.id})">Cancel</button>
+          </div>
+        `;
+        list.appendChild(div);
+      }
+    }
+
+    function editNote(id){
+      document.getElementById(`note-view-${id}`).style.display = 'none';
+      document.getElementById(`note-edit-${id}`).style.display = 'block';
+    }
+
+    function cancelEdit(id){
+      document.getElementById(`note-edit-${id}`).style.display = 'none';
+      document.getElementById(`note-view-${id}`).style.display = 'block';
+    }
+
+    async function saveEdit(id){
+      const newContent = document.getElementById(`edit-content-${id}`).value.trim();
+      if (!newContent){ alert('Content cannot be empty'); return; }
+      await fetch(`/api/notes/${id}`, {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({content:newContent})
+      });
+      await loadNotes(clientId);
+    }
+
+    async function deleteNote(id){
+      if (!confirm('Delete this note?')) return;
+      await fetch(`/api/notes/${id}`, {method:'DELETE'});
+      await loadNotes(clientId);
+    }
+
+    async function addNote(){
+      const content = document.getElementById('newNote').value.trim();
+      if (!content) return;
+      await fetch('/api/notes', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({client_id:clientId, content})
+      });
+      document.getElementById('newNote').value = '';
+      await loadNotes(clientId);
+    }
+
+    (function init(){
+      window.clientId = location.pathname.split('/').pop();
+      loadClient(clientId);
+      loadNotes(clientId);
+
+      document.getElementById('noteForm').addEventListener('submit', e=>{
+        e.preventDefault(); addNote();
+      });
+
+      document.getElementById('callDatesForm').addEventListener('submit', async e=>{
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const msg = document.getElementById('cd_msg');
+        const r = await fetch(e.currentTarget.action, { method:'POST', body: fd });
+        msg.style.color = r.ok ? '#10b981' : '#ef4444';
+        msg.textContent = r.ok ? 'Dates saved successfully.' : 'Failed to save dates.';
+      });
+    })();
+  </script>
+</body>
+</html>

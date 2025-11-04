@@ -1,0 +1,48 @@
+Time-to-Buy (TTB) Package — How to integrate
+
+1) Run SQL migration on your DB
+   sqlite3 ./clients.db < migrations/add_ai_fields_and_orders.sql
+   (If ALTER TABLE errors because columns already exist, ignore those lines.)
+
+2) Import historical orders (optional now, but required for metrics)
+   Edit sample/orders_template.csv or export your own.
+   Then run:
+   python scripts/import_orders.py --db ./clients.db --csv ./path/to/your.csv
+
+3) Wire FastAPI
+   In main.py:
+   ---------------------------------------
+   from fastapi import FastAPI
+   from app.routers import orders as orders_router
+   from app.routers import ai as ai_router
+
+   app = FastAPI()
+
+   # Mount routers
+   app.include_router(orders_router.router)
+   app.include_router(ai_router.router)
+   ---------------------------------------
+
+   Endpoints expect a db_path query param for now:
+   - GET  /orders?client_id=123&db_path=./clients.db
+   - POST /orders?db_path=./clients.db
+   - GET  /ai/ttb/preview?client_id=123&db_path=./clients.db
+   - POST /ai/ttb/reindex?db_path=./clients.db
+
+   (You can refactor to a global dependency later.)
+
+4) Front-end tips
+   - On index.html: call /ai/ttb/reindex before listing or add a button "Recalculate TTB".
+   - Show a badge from ai_time_to_buy_score:
+        score >= 70 -> red (DUE)
+        40-69 -> yellow (Attention)
+        else -> green (OK)
+   - Add a filter to display only DUE or Attention.
+
+5) Excluding "Mailchimp" and "Closed"
+   - The AI endpoints exclude those by default (checking Customer Name / obs / Next Call, case-insensitive).
+   - They remain visible in the UI; you can toggle a flag to include them by calling exclude_mailchimp_closed=false if needed.
+
+6) Next steps
+   - If you want per-product TTB, change _load_client_orders to group by product_code.
+   - You can convert db_path into a setting in app.state or via dependency injection.

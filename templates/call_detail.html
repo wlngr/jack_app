@@ -1,0 +1,32 @@
+<!-- templates/call_detail.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Call Detail</title>
+  <link rel="stylesheet" href="/static/calls.css" />
+</head>
+<body>
+  <header class="cp-header"><h1>Call Detail</h1></header>
+  <main id="detail"></main>
+
+  <section class="cp-outcome">
+    <h2>Add Outcome</h2>
+    <form id="outcome-form">
+      <select name="outcome" required>
+        <option value="completed">Completed</option>
+        <option value="no_answer">No answer</option>
+        <option value="voicemail">Voicemail</option>
+        <option value="rescheduled">Rescheduled</option>
+        <option value="skipped">Skipped</option>
+        <option value="canceled">Canceled</option>
+      </select>
+      <textarea name="outcome_notes" placeholder="Notes"></textarea>
+      <button type="submit">Save Outcome</button>
+    </form>
+  </section>
+
+  <script src="/static/calls.js"></script>
+</body>
+</html>

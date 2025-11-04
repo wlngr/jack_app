@@ -1,0 +1,15 @@
+<h1>{{ client['Customer Name'] }}</h1>
+<p><b>City:</b> {{ client['City'] }}</p>
+<p><b>State:</b> {{ client['State'] }}</p>
+<p><b>Phone:</b> {{ client['Phone'] }}</p>
+<p><b>Email:</b> {{ client['Email'] }}</p>
+<p><b>Last Call:</b> {{ client['Last Call'] }}</p>
+<p><b>Next Call:</b> {{ client['Next Call'] }}</p>
+<div>
+    <button>✏️ Edit Data</button>
+    <button>⭐ Make Customer</button>
+    <button onclick="window.location='/planner'">📅 Edit Dates</button>
+</div>
+<hr>
+<h3>Notes</h3>
+<div id="notes"></div>

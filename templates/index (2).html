@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Manager 2.0 — Customers</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .badge.status-green  { background:#10b981;color:#fff;padding:2px 5px;border-radius:6px;font-size:12px;}
+    .badge.status-yellow { background:#f59e0b;color:#fff;padding:2px 5px;border-radius:6px;font-size:12px;}
+    .badge.status-red    { background:#ef4444;color:#fff;padding:2px 5px;border-radius:6px;font-size:12px;}
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header" style="display:flex;align-items:center;justify-content:space-between;">
+      <h1>Sales Manager 2.0</h1>
+      <a href="/callplanner" target="_blank" class="btn" style="font-size:14px;">📅 Call Planner</a>
+    </div>
+
+    <div class="count" id="count">Loading...</div>
+
+    <div class="filters">
+      <input type="text" id="search" placeholder="Search by company / city">
+      <select id="state">
+        <option value="">All states</option>
+        <option>AL</option><option>AK</option><option>AZ</option><option>AR</option>
+        <option>CA</option><option>CO</option><option>CT</option><option>DE</option>
+        <option>FL</option><option>GA</option><option>HI</option><option>ID</option>
+        <option>IL</option><option>IN</option><option>IA</option><option>KS</option>
+        <option>KY</option><option>LA</option><option>ME</option><option>MD</option>
+        <option>MA</option><option>MI</option><option>MN</option><option>MS</option>
+        <option>MO</option><option>MT</option><option>NE</option><option>NV</option>
+        <option>NH</option><option>NJ</option><option>NM</option><option>NY</option>
+        <option>NC</option><option>ND</option><option>OH</option><option>OK</option>
+        <option>OR</option><option>PA</option><option>RI</option><option>SC</option>
+        <option>SD</option><option>TN</option><option>TX</option><option>UT</option>
+        <option>VT</option><option>VA</option><option>WA</option><option>WV</option>
+        <option>WI</option><option>WY</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="cbOnlyCustomers"> Only Customers</label>
+      <label class="chk"><input type="checkbox" id="cbMailchimp"> Hide Mailchimp</label>
+      <label class="chk"><input type="checkbox" id="cbClosed"> Hide Closed</label>
+      <label class="chk"><input type="checkbox" id="cbInactive"> Hide Inactive</label>
+      <label class="chk"><input type="checkbox" id="cbDuplicate"> Hide Duplicate</label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0 0 0;">
+      <input type="text" id="excludeKeywords" placeholder="Hide by keywords (e.g., inactive,duplicate,do not call)">
+    </div>
+
+    <div style="display:flex; gap:8px; margin:8px 0;">
+      <button id="btnApply">Apply</button>
+      <button id="btnClear" class="secondary">Clear</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="footer">
+      Jack Wood Sticks — filters v4.4
+      <div class="credit">
+        Built by <strong>Eduardo Wolinger</strong> —
+        <a href="mailto:eduardo@jackwoodsticks.com">eduardo@jackwoodsticks.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FILTERS_KEY = 'jack_filters_v2';
+
+    function safe(txt){ return (txt || '').toString().replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function hasToken(value, token){
+      const v = (value || '').toString().toLowerCase().replace(/[\s\-_]/g,'');
+      return v.includes(token);
+    }
+    function isYes(v){
+      if (v === null || v === undefined) return false;
+      const s = String(v).trim().toLowerCase();
+      return ['1','true','yes','y','sim','customer','cliente'].includes(s);
+    }
+
+    // ----------- SEMÁFORO baseado em NEXT CALL ----------
+    function parseDateFlexible(s) {
+      if (!s) return null;
+      const str = String(s).trim();
+      if (!str || ['no','none','n/a','-'].includes(str.toLowerCase())) return null;
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return new Date(str.replace(' ', 'T'));
+      const d = new Date(str);
+      return isNaN(d) ? null : d;
+    }
+
+    function statusFromNextCall(nextCallStr) {
+      const d = parseDateFlexible(nextCallStr);
+      if (!d) return null;
+      const today = new Date(); today.setHours(0,0,0,0);
+      const diffDays = Math.floor((d - today) / (1000*60*60*24)); // dias até o próximo call
+      if (diffDays < 0) return { cls: 'status-red', title: `Overdue ${-diffDays}d` };
+      if (diffDays <= 3) return { cls: 'status-yellow', title: `Due in ${diffDays}d` };
+      return { cls: 'status-green', title: `In ${diffDays}d` };
+    }
+
+    function statusBadges(c){
+      const badges = [];
+      const nextCall = c['Next Call'] || '';
+      const time = statusFromNextCall(nextCall);
+      if (time){
+        badges.push(`<span class="badge ${time.cls}" title="${time.title}">●</span>`);
+      }
+
+      // mantém indicadores originais
+      const lastCall = c['Last Call'] || '';
+      if (isYes(c['Is Customer'])){
+        badges.push('<span class="badge status status-customer">Customer</span>');
+      }
+      if (hasToken(lastCall,'closed') || hasToken(nextCall,'closed')) {
+        badges.push('<span class="badge status status-closed">Closed</span>');
+      }
+      if (hasToken(lastCall,'mailchimp') || hasToken(nextCall,'mailchimp')) {
+        badges.push('<span class="badge status status-mailchimp">Mailchimp</span>');
+      }
+      return badges.join('');
+    }
+    // ------------------------------------------------------
+
+    function kv(label, value, cls){
+      return `<div class="kv ${cls||''}"><div class="k">${label}</div><div class="v">${safe(value) || '—'}</div></div>`;
+    }
+
+    const grid = document.getElementById('grid');
+    const count = document.getElementById('count');
+    const search = document.getElementById('search');
+    const stateSel = document.getElementById('state');
+    const cbOnlyCustomers = document.getElementById('cbOnlyCustomers');
+    const cbMailchimp = document.getElementById('cbMailchimp');
+    const cbClosed = document.getElementById('cbClosed');
+    const cbInactive = document.getElementById('cbInactive');
+    const cbDuplicate = document.getElementById('cbDuplicate');
+    const excludeKeywords = document.getElementById('excludeKeywords');
+    const btnApply = document.getElementById('btnApply');
+    const btnClear = document.getElementById('btnClear');
+
+    function readFiltersFromControls(){
+      return {
+        search: search.value.trim(),
+        state: stateSel.value.trim(),
+        only_customers: cbOnlyCustomers.checked,
+        exclude_mailchimp: cbMailchimp.checked,
+        exclude_closed: cbClosed.checked,
+        exclude_inactive: cbInactive.checked,
+        exclude_duplicate: cbDuplicate.checked,
+        exclude_keywords: excludeKeywords.value.trim()
+      };
+    }
+
+    function filtersToParams(f){
+      const p = new URLSearchParams();
+      if (f.search) p.set('search', f.search);
+      if (f.state) p.set('state', f.state);
+      if (f.only_customers) p.set('only_customers', 'true');
+      if (f.exclude_mailchimp) p.set('exclude_mailchimp', 'true');
+      if (f.exclude_closed) p.set('exclude_closed', 'true');
+      if (f.exclude_inactive) p.set('exclude_inactive', 'true');
+      if (f.exclude_duplicate) p.set('exclude_duplicate', 'true');
+      if (f.exclude_keywords) p.set('exclude_keywords', f.exclude_keywords);
+      return p;
+    }
+
+    async function load(){
+      grid.innerHTML = '';
+      count.textContent = 'Loading...';
+      const f = readFiltersFromControls();
+      const url = '/api/clients?' + filtersToParams(f).toString();
+      const res = await fetch(url);
+      const data = await res.json();
+      count.textContent = 'Visible customers: ' + (data.count || 0);
+
+      (data.items || []).forEach(c => {
+        const card = document.createElement('a');
+        card.className = 'card cardlink';
+        card.href = '/client/' + c.id + (location.search || '');
+        card.innerHTML = `
+          <div class="card-top"><div class="statuses">${statusBadges(c)}</div></div>
+          <div class="kvlist">
+            ${kv('Company Name', c['Customer Name'])}
+            ${kv('Contact Name', c['Name of Contact'])}
+            ${kv('Location', (c['City'] || '') + (c['State'] ? ', ' + c['State'] : ''))}
+            ${kv('Phone', c['Phone'])}
+            ${kv('Email', c['Email'])}
+            ${kv('Sales Rep', c['Salesman'])}
+            ${kv('Last Call', c['Last Call'])}
+            ${kv('Next Call', c['Next Call'])}
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    load();
+    btnApply.addEventListener('click', load);
+    btnClear.addEventListener('click', () => {
+      document.querySelectorAll('input,select').forEach(el => {
+        if (el.type === 'checkbox') el.checked = false;
+        else el.value = '';
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
